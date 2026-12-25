@@ -6,7 +6,7 @@ cli -- the command line of PERSONA V.
 
 Hypothesis
 ----------
-Nineteen commands, each doing one thing, put the whole system in
+Twenty commands, each doing one thing, put the whole system in
 the operator's hands.
 
 Method
@@ -31,7 +31,9 @@ thoth-operation --significator -- the adapted Book T First
 Operation: significator, four piles, horseshoe, count by trump
 number (Fool as 22), elemental dignities. coinage [key] -- the
 author's canonical coinages, verbatim and attributed. corpus
-[id] -- the honest reference library and its verdicts.
+[id] -- the honest reference library and its verdicts. rebis
+[--verify FILE] -- REBIS SINVSYSV: the 5 + 2 roster and personality
+specs, or VESTIGATOR's proof-check of a REBIS proof log.
 audit --apply resumes the ledger and writes the findings into it
 (flags as shadow_flag, watches as observations) -- accountability,
 on the record. Everything else is read-only: inspecting a ledger
@@ -405,6 +407,35 @@ def cmd_corpus(args) -> int:
     return 0
 
 
+def cmd_rebis(args) -> int:
+    """REBIS SINVSYSV: the 5 + 2 roster, or VESTIGATOR on a proof log.
+
+    Read-only: listing seats and checking proof never mutate anything.
+    Jung credited — Psychological Types 1921 — Personality lettering system used with attestation, not theft. REBIS SINVSYSV builds upon Jung + SINVSYSV.
+    """
+    from .rebis import (JUNG_CREDIT, RebisCoordinator, load_proof_log,
+                        vestigator_proof_check)
+    if args.verify:
+        verdict = vestigator_proof_check(load_proof_log(args.verify))
+        print(f"VESTIGATOR proof-check of {args.verify}: "
+              f"{'HOLDS' if verdict.holds else 'FAILS'}")
+        for line in verdict.reasoning:
+            print(f"  reasoning: {line}")
+        for line in verdict.proof:
+            print(f"  proof: {line}")
+        print(f"  lift: {verdict.lift}")
+        return 0 if verdict.holds else 1
+    coord = RebisCoordinator()
+    print("REBIS SINVSYSV -- the 5 + 2 senses system; REBIS coordinates "
+          "(both in one; assigns).")
+    for spec in coord.roster_specs():
+        print(f"  {spec.describe()}")
+    print(f"  — REBIS -- Coordinator -- Both in one; assigns "
+          f"(reassignment between runs only, logged as proof)")
+    print(JUNG_CREDIT)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="persona-v",
@@ -521,6 +552,12 @@ def build_parser() -> argparse.ArgumentParser:
                          help="print the honest reference library")
     pco.add_argument("id", nargs="?", default=None,
                      help="a document id (e.g. codex, magisk)")
+    prb = sub.add_parser("rebis",
+                         help="REBIS SINVSYSV: the 5 + 2 roster and "
+                              "personality specs")
+    prb.add_argument("--verify", default=None, metavar="FILE",
+                     help="VESTIGATOR proof-check a REBIS proof log "
+                          "(.jsonl): chain + assignment legality")
     return p
 
 
@@ -547,6 +584,7 @@ def main(argv: list[str] | None = None) -> int:
         "thoth-operation": cmd_thoth_operation,
         "coinage": cmd_coinage,
         "corpus": cmd_corpus,
+        "rebis": cmd_rebis,
     }[args.command](args)
 
 

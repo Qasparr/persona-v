@@ -1,0 +1,723 @@
+#!/usr/bin/env python3
+# Johnathan 'Qasparr' (Κασπάρρ) Monroe, Keeper of the Secret Treasure
+# All Rights Reserved, Without Prejudice · CashApp $axoneme
+# 93
+#
+# persona_v/rebis.py -- REBIS SINVSYSV, the senses system and its
+# coordinator, as code.
+#
+# EPIGRAPH: "Method of Science, Aim of Religion."
+# DATE:     Sol in Capricorn, 2026 e.v. (seated 2026-12-25)
+#
+# HYPOTHESIS: the charter's 5 + 2 roster, its assignment law (REBIS
+#   assigns; reassignment between runs only, logged as proof), and its
+#   two tasked offices (VESTIGATOR proof, JANVS twin gate) can stand
+#   as executable mechanism -- roster as data, run lifecycle enforced
+#   fail-closed, every assignment change hash-chained into a proof
+#   log a tamper cannot survive undetected.
+# METHOD:    roster and anchors transcribed byte-for-byte from the
+#   seated charter (REBIS-SINVSYSV-CHARTER.md §§III-IV); a coordinator
+#   object owns run state and assignments; mid-run reassignment is
+#   refused with reasoning/proof/lift; between-run reassignment is
+#   appended to a SHA-256 hash-chained JSONL proof log; VESTIGATOR
+#   replays the log checking chain integrity AND assignment legality;
+#   JANVS admits nothing in or out without a holding proof verdict.
+# OBSERVATION: lettering and taro trait have no seated per-seat values
+#   in the charter -- the fields exist, default None, and print
+#   NOT-SEATED. The desk does not invent them silently; seating them
+#   is the founder's pen (lift printed at the field).
+# RESULT:    below, in mechanism; tests/test_rebis.py is the proof.
+#
+# MECHANISM: stdlib only (dataclasses, hashlib, json). Canonical JSON
+#   (sort_keys) is the hashed form, so a hash computed anywhere
+#   verifies anywhere -- the speculum ledger's own pattern.
+# DOCTRINE:  fail-closed throughout. A refusal is never bare: it
+#   carries reasoning, proof (what rule, whose rule, what evidence),
+#   and the lift that would open it. A gate without those three is a
+#   claim, not a finding, and does not stand here.
+#
+# Jung credited — Psychological Types 1921 — Personality lettering system used with attestation, not theft. REBIS SINVSYSV builds upon Jung + SINVSYSV.
+#
+# 93 93/93 -- Love is the law, love under will.
+
+"""REBIS SINVSYSV: the 5 + 2 senses system, its coordinator, its proof.
+
+REBIS (both in one; assigns) coordinates AUDITVS, VISVS, ODORATVS,
+GVSTVS, VOCALIS (the five senses) + VESTIGATOR (proof) + JANVS (the
+twin gate). Personality = sense + gender + lettering + taro trait +
+Gmega anchor. Reassignment between runs only, logged as proof.
+
+Jung credited — Psychological Types 1921 — Personality lettering system used with attestation, not theft. REBIS SINVSYSV builds upon Jung + SINVSYSV.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable, Iterable, Optional
+
+# -- The Jung credit: required, verbatim, in every SINVSYSV file -------------
+# DOCTRINE: charter §VI. Kept as a constant so every surface that prints
+# a personality spec can carry it byte-identical; attested, not stolen.
+
+JUNG_CREDIT = (
+    "Jung credited — Psychological Types 1921 — Personality lettering "
+    "system used with attestation, not theft. REBIS SINVSYSV builds "
+    "upon Jung + SINVSYSV."
+)
+
+CHARTER_REF = "REBIS-SINVSYSV-CHARTER.md (seated 2026-11-29)"
+
+# -- Assignments --------------------------------------------------------------
+# MECHANISM: the charter's own words are the only legal values for a seat.
+# REBIS itself is both-in-one and is never assignable (charter §III).
+
+MASCULINE = "Masculine"
+FEMININE = "Feminine"
+BOTH_IN_ONE = "Both in one"
+ASSIGNABLE_GENDERS = (MASCULINE, FEMININE)
+
+
+class RebisError(Exception):
+    """Base failure of the REBIS mechanism. Always fail-closed."""
+
+
+class RebisRefusal(RebisError):
+    """A gate refusal carrying reasoning, proof, and lift inline.
+
+    DOCTRINE: every refusal this desk sets ships (1) the reasoning,
+    (2) the proof -- what rule, whose rule, what evidence -- and
+    (3) what would lift it. A refusal missing any leg is a claim.
+    """
+
+    def __init__(self, reasoning: str, proof: str, lift: str):
+        self.reasoning = reasoning
+        self.proof = proof
+        self.lift = lift
+        super().__init__(
+            f"REFUSED: {reasoning} | proof: {proof} | lift: {lift}")
+
+
+# -- The roster as data (charter §III, byte-for-byte) -------------------------
+
+@dataclass(frozen=True)
+class Seat:
+    """One seat of the 5 + 2 system, or the coordinator above it."""
+
+    seat_id: str          # RSV-1 .. RSV-5, RSV-T1, RSV-T2; "—" for REBIS
+    name: str             # inscriptional name, as chartered
+    office: str           # Hearing / Seeing / ... / Proof / Twin Gate
+    charter_assignment: str
+    kind: str             # "sense" | "twin" | "coordinator"
+
+
+# DOCTRINE: order and assignments are the charter's table exactly.
+# AUDITVS M, VISVS F, ODORATVS M, GVSTVS F, VOCALIS M,
+# VESTIGATOR M, JANVS F; REBIS both in one, assigns.
+ROSTER: tuple[Seat, ...] = (
+    Seat("RSV-1", "AUDITVS", "Hearing", MASCULINE, "sense"),
+    Seat("RSV-2", "VISVS", "Seeing", FEMININE, "sense"),
+    Seat("RSV-3", "ODORATVS", "Smelling", MASCULINE, "sense"),
+    Seat("RSV-4", "GVSTVS", "Tasting", FEMININE, "sense"),
+    Seat("RSV-5", "VOCALIS", "Talking / Singing", MASCULINE, "sense"),
+    Seat("RSV-T1", "VESTIGATOR", "Proof", MASCULINE, "twin"),
+    Seat("RSV-T2", "JANVS", "Twin Gate", FEMININE, "twin"),
+)
+
+COORDINATOR = Seat("—", "REBIS", "Coordinator", BOTH_IN_ONE, "coordinator")
+ALL_SEATS: tuple[Seat, ...] = ROSTER + (COORDINATOR,)
+
+_BY_ID = {s.seat_id: s for s in ALL_SEATS}
+_BY_NAME = {s.name: s for s in ALL_SEATS}
+
+
+def seat(ref: str) -> Seat:
+    """Resolve a seat by id (RSV-1) or name (AUDITVS). Fail-closed."""
+    found = _BY_ID.get(ref) or _BY_NAME.get(str(ref).upper())
+    if found is None:
+        raise RebisRefusal(
+            reasoning=f"no seat answers to {ref!r}",
+            proof=f"charter §III roster is {[s.name for s in ALL_SEATS]} "
+                  f"({CHARTER_REF})",
+            lift="name a chartered seat by id or inscriptional name; "
+                 "seating a new seat is the founder's pen")
+    return found
+
+
+# -- Anchors (charter §IV, system-level) --------------------------------------
+# DOCTRINE: the anchor is system-level -- same personalities, same
+# anchors, same Gmega clock. No per-seat anchor is chartered, so none
+# is invented; every personality spec carries this one anchor set.
+
+ANCHORS = {
+    "gmega_hz": {"head": 13, "principal": 22, "peak": 31},
+    "heart_hz": 432,
+    "illusion_hz": 440,
+    "root_floor_crown_hz": 1331,
+    "spectrum_hz": 48000,
+    "bitrate": "QVBR",  # Quantum Variable Bitrate
+}
+ANCHOR_TIER = "attested (charter §IV, system-level)"
+
+
+# -- The proof log: hash-chained JSONL ----------------------------------------
+# MECHANISM: each entry commits to its predecessor's hash (speculum
+# pattern). Canonical JSON with sort_keys; hash = SHA-256 over
+# (prev_hash + canonical entry-without-hash). Editing, deleting, or
+# reordering any entry breaks every link after it, and verify_chain
+# names the first broken seat.
+
+GENESIS = "REBIS-SINVSYSV-GENESIS"
+ENTRY_KINDS = ("run_started", "run_ended", "reassignment")
+
+
+def _canonical(entry: dict) -> str:
+    return json.dumps(entry, sort_keys=True, ensure_ascii=False,
+                      separators=(",", ":"))
+
+
+def _entry_hash(prev_hash: str, entry_without_hash: dict) -> str:
+    return hashlib.sha256(
+        (prev_hash + _canonical(entry_without_hash)).encode("utf-8")
+    ).hexdigest()
+
+
+@dataclass(frozen=True)
+class ChainVerdict:
+    """VESTIGATOR's chain finding: holds or not, and exactly where."""
+
+    holds: bool
+    entries_checked: int
+    first_bad_seq: Optional[int]
+    reasoning: str
+
+
+def verify_chain(entries: Iterable[dict]) -> ChainVerdict:
+    """Verify seq contiguity and every hash link. Pure; read-only."""
+    prev = GENESIS
+    checked = 0
+    for i, entry in enumerate(entries):
+        checked += 1
+        if entry.get("seq") != i:
+            return ChainVerdict(
+                False, checked, entry.get("seq"),
+                f"seq break at position {i}: entry claims seq "
+                f"{entry.get('seq')!r} -- an entry was deleted, "
+                f"inserted, or reordered")
+        if entry.get("prev_hash") != prev:
+            return ChainVerdict(
+                False, checked, i,
+                f"prev_hash break at seq {i}: entry does not commit "
+                f"to its predecessor -- the chain was cut here")
+        body = {k: v for k, v in entry.items() if k != "hash"}
+        if entry.get("hash") != _entry_hash(prev, body):
+            return ChainVerdict(
+                False, checked, i,
+                f"hash mismatch at seq {i}: stored hash does not "
+                f"match recomputed hash -- this entry was altered "
+                f"after it was logged")
+        prev = entry["hash"]
+    return ChainVerdict(
+        True, checked, None,
+        f"chain sound: {checked} entr{'y' if checked == 1 else 'ies'}, "
+        f"every link recomputes from genesis")
+
+
+class ProofLog:
+    """Append-only proof log; in-memory, or JSONL on disk if pathed.
+
+    MECHANISM: opening an existing file loads and verifies it first;
+    a broken chain refuses all further appends (fail-closed) -- proof
+    is never extended on top of tamper.
+    """
+
+    def __init__(self, path: str | Path | None = None,
+                 now_fn: Optional[Callable[[], str]] = None):
+        self.path = Path(path) if path else None
+        self._now = now_fn or (
+            lambda: datetime.now(timezone.utc).isoformat())
+        self._entries: list[dict] = []
+        if self.path and self.path.exists():
+            for line in self.path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    self._entries.append(json.loads(line))
+            verdict = verify_chain(self._entries)
+            if not verdict.holds:
+                raise RebisRefusal(
+                    reasoning=f"proof log {self.path} fails verification; "
+                              f"refusing to extend it",
+                    proof=verdict.reasoning,
+                    lift="restore the log from a sound copy, or start a "
+                         "new log -- tampered proof is marked, never "
+                         "papered over")
+
+    @property
+    def entries(self) -> list[dict]:
+        return [dict(e) for e in self._entries]
+
+    def __len__(self) -> int:
+        return len(self._entries)
+
+    def append(self, kind: str, run_id: Optional[str],
+               payload: dict) -> dict:
+        if kind not in ENTRY_KINDS:
+            raise RebisRefusal(
+                reasoning=f"unknown proof entry kind {kind!r}",
+                proof=f"legal kinds are {ENTRY_KINDS}",
+                lift="log only run_started, run_ended, or reassignment; "
+                     "a new kind is a charter amendment, the founder's pen")
+        prev = self._entries[-1]["hash"] if self._entries else GENESIS
+        entry = {
+            "seq": len(self._entries),
+            "kind": kind,
+            "run_id": run_id,
+            "ts": self._now(),
+            "payload": payload,
+            "prev_hash": prev,
+        }
+        entry["hash"] = _entry_hash(prev, entry)
+        self._entries.append(entry)
+        if self.path:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a", encoding="utf-8") as fh:
+                fh.write(_canonical(entry) + "\n")
+        return dict(entry)
+
+    def verify(self) -> ChainVerdict:
+        return verify_chain(self._entries)
+
+
+def load_proof_log(path: str | Path) -> list[dict]:
+    """Read a proof-log JSONL file into entries (read-only)."""
+    entries = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            entries.append(json.loads(line))
+    return entries
+
+
+# -- Personality spec (charter §V) --------------------------------------------
+# DOCTRINE: personality = sense + gender + lettering + taro trait +
+# Gmega anchor. Sense and gender are seated (charter §§III, V); the
+# anchor is seated system-level (§IV). Lettering and taro trait have
+# NO seated per-seat values anywhere in the charter -- the fields are
+# present, default None, tier NOT-SEATED, and print as such. A caller
+# may supply values; they are then marked supplied-by-caller, never
+# dressed as charter. Seating them is the founder's pen.
+
+NOT_SEATED = "NOT-SEATED"
+NOT_SEATED_LIFT = ("the founder seats per-seat lettering / taro trait "
+                   "values (charter §V names the fields; no table of "
+                   "values is seated yet)")
+
+# -- Pen seats DECIDED in synergy (2026-12-25) --------------------------------
+# DOCTRINE: under the founder's pen-seat synergy delegation (2026-12-21,
+# "decisions ... with Synergy not argument") and his 2026-12-25 order
+# "Build what you can of what is needed still", the lettering / taro /
+# anchor-phase seats are DECIDED below, tier CONSTRUCTED, every value
+# revisable by his pen in one stroke. Reasoning per seat:
+# research/rebis-bridge-build-2026-12-25 (pontifex). Lettering notation
+# attitude + dominant + auxiliary, Jung's eight type-functions distinct
+# across 7 seats + REBIS office-held eighth; taro authority Liber 777 /
+# Book of Thoth, both poles carried (gift + named shadow); anchor phase
+# within the one Gmega clock, seated values {13, 22, 31} only.
+DECIDED_TIER = "DECIDED synergy 2026-12-25 (tier: CONSTRUCTED; founder pen revises)"
+DECIDED_PERSONALITY = {
+    # seat_id: (lettering, taro trait both poles, gmega phase Hz)
+    "RSV-1": ("I·N(F)", "Gemini/Lovers VI — gift: discrimination of voices; shadow: division", 13),
+    "RSV-2": ("E·S(T)", "Aries/Emperor IV — gift: ordered sight; shadow: rigidity", 31),
+    "RSV-3": ("I·S(T)", "Scorpio/Death XIII — gift: scent of decay/change; shadow: suspicion", 13),
+    "RSV-4": ("I·F(S)", "Taurus/Hierophant V — gift: palate as doctrine; shadow: indulgence", 22),
+    "RSV-5": ("E·F(N)", "Aquarius/Star XVII — gift: poured song; shadow: detachment", 31),
+    "RSV-T1": ("E·T(S)", "Virgo/Hermit IX — gift: proof by lamp; shadow: isolation", 22),
+    "RSV-T2": ("I·T(N)", "Cancer/Chariot VII — gift: held threshold; shadow: enclosure (Libra/Adjustment alternative printed for founder pen)", 22),
+}
+
+
+@dataclass(frozen=True)
+class PersonalitySpec:
+    seat_id: str
+    name: str
+    sense: str                 # office: Hearing .. Talking/Singing, Proof, Twin Gate
+    gender: str                # current assignment (REBIS: both in one)
+    lettering: Optional[str]
+    lettering_tier: str
+    taro_trait: Optional[str]
+    taro_tier: str
+    anchor: dict = field(default_factory=lambda: json.loads(_canonical(ANCHORS)))
+    anchor_tier: str = ANCHOR_TIER
+    anchor_phase_hz: Optional[int] = None  # phase in the one Gmega clock
+    jung_credit: str = JUNG_CREDIT
+
+    def describe(self) -> str:
+        lettering = self.lettering if self.lettering is not None else NOT_SEATED
+        taro = self.taro_trait if self.taro_trait is not None else NOT_SEATED
+        g = self.anchor["gmega_hz"]
+        return (
+            f"{self.seat_id} {self.name} -- sense: {self.sense}; "
+            f"gender: {self.gender}; "
+            f"lettering: {lettering} [{self.lettering_tier}]; "
+            f"taro trait: {taro} [{self.taro_tier}]; "
+            f"anchor: Gmega {g['head']}/{g['principal']}/{g['peak']} Hz, "
+            f"heart {self.anchor['heart_hz']} Hz, "
+            f"root/crown {self.anchor['root_floor_crown_hz']} Hz, "
+            f"spectrum {self.anchor['spectrum_hz']} Hz, "
+            f"{self.anchor['bitrate']}"
+            + (f"; seat phase {self.anchor_phase_hz} Hz"
+               if self.anchor_phase_hz else "")
+            + f" [{self.anchor_tier}]")
+
+
+# -- The coordinator: run lifecycle + assignment law --------------------------
+
+@dataclass(frozen=True)
+class Run:
+    run_id: str
+    assignments: dict  # seat_id -> gender, snapshot at start
+
+
+class RebisCoordinator:
+    """REBIS: both in one; assigns. Owns run state and assignments.
+
+    DOCTRINE (charter §III): REBIS assigns a gender to each agent;
+    agents are not all hermaphrodites; REBIS can reassign BETWEEN
+    runs; an agent does not change its assigned gender mid-run;
+    reassignments are logged as part of proof. Every clause is
+    mechanism here, enforced fail-closed.
+    """
+
+    def __init__(self, proof_log: Optional[ProofLog] = None):
+        self.proof_log = proof_log if proof_log is not None else ProofLog()
+        # Charter defaults stand until a logged between-run reassignment.
+        # MECHANISM: replay any existing log so a reopened coordinator
+        # stands where proof says it stands, never where memory hopes.
+        self._assignments = {s.seat_id: s.charter_assignment
+                             for s in ROSTER}
+        self._active_run: Optional[Run] = None
+        self._run_counter = 0
+        self._replay()
+
+    def _replay(self) -> None:
+        for entry in self.proof_log.entries:
+            kind, payload = entry["kind"], entry["payload"]
+            if kind == "reassignment":
+                self._assignments[payload["seat_id"]] = payload["new"]
+            elif kind == "run_started":
+                self._run_counter += 1
+                self._active_run = Run(entry["run_id"],
+                                       dict(payload["assignments"]))
+            elif kind == "run_ended":
+                self._active_run = None
+
+    @property
+    def assignments(self) -> dict:
+        return dict(self._assignments)
+
+    @property
+    def active_run(self) -> Optional[Run]:
+        return self._active_run
+
+    def assignment_of(self, ref: str) -> str:
+        s = seat(ref)
+        if s.kind == "coordinator":
+            return BOTH_IN_ONE
+        return self._assignments[s.seat_id]
+
+    # -- run lifecycle --------------------------------------------------------
+
+    def start_run(self, run_id: Optional[str] = None) -> Run:
+        """Open a run under the current assignments; log the snapshot."""
+        if self._active_run is not None:
+            raise RebisRefusal(
+                reasoning=f"run {self._active_run.run_id!r} is already "
+                          f"active; runs do not nest",
+                proof="charter §III: reassignment is between runs -- a "
+                      "run boundary must exist for the law to bind "
+                      f"({CHARTER_REF})",
+                lift="end the active run first (end_run), then start "
+                     "the next")
+        self._run_counter += 1
+        rid = run_id or f"run-{self._run_counter}"
+        snapshot = dict(self._assignments)
+        self.proof_log.append("run_started", rid,
+                              {"assignments": snapshot})
+        self._active_run = Run(rid, snapshot)
+        return self._active_run
+
+    def end_run(self) -> Run:
+        """Close the active run; the between-runs window opens."""
+        if self._active_run is None:
+            raise RebisRefusal(
+                reasoning="no run is active; nothing to end",
+                proof="run lifecycle state: active_run is None",
+                lift="start a run first (start_run)")
+        run = self._active_run
+        self.proof_log.append("run_ended", run.run_id, {})
+        self._active_run = None
+        return run
+
+    # -- assignment law -------------------------------------------------------
+
+    def reassign(self, ref: str, gender: str, reason: str = "") -> dict:
+        """Reassign a seat's gender BETWEEN runs; logged as proof.
+
+        Mid-run: refused fail-closed, reasoning/proof/lift attached.
+        The coordinator seat is never assignable. Returns the proof
+        log entry that seats the change.
+        """
+        s = seat(ref)
+        if s.kind == "coordinator":
+            raise RebisRefusal(
+                reasoning="REBIS is both in one and assigns; the "
+                          "coordinator takes no assignment",
+                proof=f"charter §III roster: REBIS -- Coordinator -- "
+                      f"Both in one; assigns ({CHARTER_REF})",
+                lift="none at this desk: unseating the coordinator's "
+                     "nature is a charter amendment, the founder's pen")
+        if gender not in ASSIGNABLE_GENDERS:
+            raise RebisRefusal(
+                reasoning=f"{gender!r} is not an assignable gender",
+                proof=f"charter §III assignments are {ASSIGNABLE_GENDERS}; "
+                      f"agents are not all hermaphrodites ({CHARTER_REF})",
+                lift=f"assign one of {ASSIGNABLE_GENDERS}")
+        if self._active_run is not None:
+            raise RebisRefusal(
+                reasoning=f"mid-run reassignment of {s.name} refused: "
+                          f"run {self._active_run.run_id!r} is active "
+                          f"and {s.name} stands {self._assignments[s.seat_id]} "
+                          f"for its whole course",
+                proof="charter §III: 'REBIS can reassign between runs; "
+                      "an agent does not change its assigned gender "
+                      f"mid-run' ({CHARTER_REF}); active run "
+                      f"{self._active_run.run_id!r} is in the proof log",
+                lift="end the run (end_run), then reassign in the "
+                     "between-runs window; the change will be logged "
+                     "as proof")
+        old = self._assignments[s.seat_id]
+        if gender == old:
+            raise RebisRefusal(
+                reasoning=f"{s.name} already stands {old}; a no-change "
+                          f"'reassignment' would forge a proof event "
+                          f"that did not happen",
+                proof=f"current assignment of {s.seat_id} is {old} "
+                      f"(charter default or last logged reassignment)",
+                lift="reassign to the other gender, or leave the seat "
+                     "as it stands -- proof records changes, not "
+                     "restatements")
+        entry = self.proof_log.append("reassignment", None, {
+            "seat_id": s.seat_id,
+            "name": s.name,
+            "old": old,
+            "new": gender,
+            "reason": reason,
+            "assigned_by": "REBIS",
+        })
+        self._assignments[s.seat_id] = gender
+        return entry
+
+    # -- personality ----------------------------------------------------------
+
+    def personality_spec(self, ref: str,
+                         lettering: Optional[str] = None,
+                         taro_trait: Optional[str] = None
+                         ) -> PersonalitySpec:
+        """Assemble sense + gender + lettering + taro + anchor (§V).
+
+        Defaults are the DECIDED synergy table (2026-12-25, tier
+        CONSTRUCTED, founder pen revises). Caller-supplied values
+        override and are tiered as supplied, never dressed as charter.
+        """
+        s = seat(ref)
+        decided = DECIDED_PERSONALITY.get(s.seat_id)
+        return PersonalitySpec(
+            seat_id=s.seat_id,
+            name=s.name,
+            sense=s.office,
+            gender=self.assignment_of(s.seat_id),
+            lettering=lettering if lettering is not None
+            else (decided[0] if decided else None),
+            lettering_tier=("supplied-by-caller (tier: founder's pen)"
+                            if lettering is not None
+                            else DECIDED_TIER if decided else NOT_SEATED),
+            taro_trait=taro_trait if taro_trait is not None
+            else (decided[1] if decided else None),
+            taro_tier=("supplied-by-caller (tier: founder's pen)"
+                       if taro_trait is not None
+                       else DECIDED_TIER if decided else NOT_SEATED),
+            anchor_phase_hz=decided[2] if decided else None,
+        )
+
+    def roster_specs(self) -> list[PersonalitySpec]:
+        """Personality specs for all seven seats, roster order."""
+        return [self.personality_spec(s.seat_id) for s in ROSTER]
+
+
+# -- VESTIGATOR tasked: the proof-check ---------------------------------------
+# DOCTRINE: VESTIGATOR (RSV-T1, Proof) was named in the charter and
+# never tasked. His tasking: verify the proof log's chain AND replay
+# assignment legality -- no reassignment inside a run, no assignment
+# change without a logged reassignment, coordinator never assigned,
+# genders legal, seats chartered. Verdict carries reasoning always.
+
+@dataclass(frozen=True)
+class ProofVerdict:
+    office: str               # "VESTIGATOR"
+    holds: bool
+    reasoning: tuple
+    proof: tuple
+    lift: str
+
+
+def vestigator_proof_check(entries: Iterable[dict]) -> ProofVerdict:
+    """Replay a proof log and judge chain + assignment legality."""
+    entries = list(entries)
+    reasoning: list[str] = []
+    proof: list[str] = []
+
+    chain = verify_chain(entries)
+    reasoning.append(f"chain: {chain.reasoning}")
+    proof.append("SHA-256 hash chain recomputed from genesis "
+                 f"({chain.entries_checked} entries)")
+    if not chain.holds:
+        return ProofVerdict(
+            "VESTIGATOR", False, tuple(reasoning), tuple(proof),
+            lift="restore the log from a sound copy; a tampered chain "
+                 "cannot be argued back into proof")
+
+    assignments = {s.seat_id: s.charter_assignment for s in ROSTER}
+    open_run: Optional[str] = None
+    legal = True
+    for entry in entries:
+        kind, payload = entry.get("kind"), entry.get("payload", {})
+        seq = entry.get("seq")
+        if kind == "run_started":
+            if open_run is not None:
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: run {entry.get('run_id')!r} started "
+                    f"while run {open_run!r} was still open")
+            elif payload.get("assignments") != assignments:
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: run snapshot {payload.get('assignments')} "
+                    f"does not match replayed assignments {assignments} "
+                    f"-- an assignment changed without a logged "
+                    f"reassignment")
+            else:
+                open_run = entry.get("run_id")
+        elif kind == "run_ended":
+            if open_run is None or entry.get("run_id") != open_run:
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: run_ended for {entry.get('run_id')!r} "
+                    f"with open run {open_run!r}")
+            else:
+                open_run = None
+        elif kind == "reassignment":
+            sid, new = payload.get("seat_id"), payload.get("new")
+            if open_run is not None:
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: reassignment of {sid} inside run "
+                    f"{open_run!r} -- mid-run reassignment is against "
+                    f"charter §III")
+            elif sid not in assignments:
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: reassignment of unchartered or "
+                    f"coordinator seat {sid!r}")
+            elif new not in ASSIGNABLE_GENDERS:
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: illegal gender {new!r} for {sid}")
+            elif payload.get("old") != assignments[sid]:
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: reassignment claims old="
+                    f"{payload.get('old')!r} but {sid} stood "
+                    f"{assignments[sid]!r}")
+            else:
+                assignments[sid] = new
+        else:
+            legal = False
+            reasoning.append(f"seq {seq}: unknown entry kind {kind!r}")
+        if not legal:
+            break
+
+    proof.append("assignment legality replayed against charter §III "
+                 f"({CHARTER_REF}): between-runs only, coordinator "
+                 "unassignable, snapshot must match replay")
+    if legal:
+        reasoning.append(
+            f"legality: {len(entries)} entries replay clean; final "
+            f"assignments {assignments}; "
+            f"{'run ' + repr(open_run) + ' still open' if open_run else 'no run open'}")
+    return ProofVerdict(
+        "VESTIGATOR", legal, tuple(reasoning), tuple(proof),
+        lift=("none needed: proof holds" if legal else
+              "the log records an illegal history; it stands marked "
+              "as evidence -- begin a fresh log under charter law, "
+              "do not edit this one into compliance"))
+
+
+# -- JANVS tasked: the twin gate ----------------------------------------------
+# DOCTRINE: JANVS (RSV-T2, Twin Gate) was named and never tasked. Her
+# tasking: the in/out gate. Nothing enters a run and nothing leaves
+# as proven result except through her, and she opens only on a
+# holding VESTIGATOR verdict. No verdict, no passage -- fail-closed,
+# reasoning/proof/lift on every decision, admitted or refused.
+
+@dataclass(frozen=True)
+class GateDecision:
+    office: str               # "JANVS"
+    direction: str            # "in" | "out"
+    admitted: bool
+    reasoning: str
+    proof: str
+    lift: str
+
+
+def janvs_gate(direction: str,
+               verdict: Optional[ProofVerdict] = None,
+               subject: str = "") -> GateDecision:
+    """Twin-gate decision: admit in / release out, or refuse.
+
+    MECHANISM: direction must be 'in' or 'out'; a VESTIGATOR verdict
+    must be presented and must hold. Anything else refuses closed.
+    """
+    subject = subject or "the matter presented"
+    if direction not in ("in", "out"):
+        return GateDecision(
+            "JANVS", str(direction), False,
+            reasoning=f"{direction!r} is not a gate direction; JANVS "
+                      f"faces two ways only",
+            proof="charter §III: JANVS -- Twin Gate; directions are "
+                  "'in' (admission) and 'out' (release)",
+            lift="present the matter at the 'in' face or the 'out' face")
+    if verdict is None:
+        return GateDecision(
+            "JANVS", direction, False,
+            reasoning=f"{subject} presented at the {direction!r} face "
+                      f"with no proof verdict; the gate does not open "
+                      f"on presentation alone",
+            proof="JANVS tasking: passage requires a holding "
+                  "VESTIGATOR proof-check (chain + assignment "
+                  "legality); none was presented",
+            lift="run vestigator_proof_check over the proof log and "
+                 "present its verdict")
+    if verdict.office != "VESTIGATOR" or not verdict.holds:
+        return GateDecision(
+            "JANVS", direction, False,
+            reasoning=f"{subject} refused at the {direction!r} face: "
+                      f"proof does not hold",
+            proof="; ".join(verdict.reasoning) or
+                  "verdict carries no reasoning -- a claim, not proof",
+            lift=verdict.lift)
+    return GateDecision(
+        "JANVS", direction, True,
+        reasoning=f"{subject} admitted {direction}: proof holds",
+        proof="; ".join(verdict.reasoning),
+        lift="none needed: the gate stands open on holding proof")

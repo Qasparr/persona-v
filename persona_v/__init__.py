@@ -31,7 +31,9 @@ Three Mothers pipeline: Babalon absorbs, Lilith filters, Mary
 synthesizes -- the Persona engine's way from Input to Action),
 soul (the agent's SOUL.md as code, with a template for other AIs),
 memory (the agent's MEMORY.md as code, with daily logs and a
-template for other AIs); cli and api
+template for other AIs), rebis (REBIS SINVSYSV: the 5 + 2 senses
+system -- roster, assignment law, hash-chained proof log, VESTIGATOR
+proof-check, JANVS twin gate); cli and api
 as the hands and the front door.
 
 Observation
@@ -88,5 +90,14 @@ from .corpus import (  # noqa: F401
 )
 from .soul import Soul  # noqa: F401
 from .memory import Memory, append_log  # noqa: F401
+from .rebis import (  # noqa: F401  REBIS SINVSYSV: the 5 + 2 senses system
+    Seat as RebisSeat, ROSTER as RSV_ROSTER, COORDINATOR as REBIS_COORDINATOR,
+    ANCHORS as REBIS_ANCHORS, JUNG_CREDIT as REBIS_JUNG_CREDIT,
+    RebisError, RebisRefusal, ProofLog, PersonalitySpec, RebisCoordinator,
+    ProofVerdict, GateDecision, vestigator_proof_check, janvs_gate,
+    DECIDED_PERSONALITY as REBIS_DECIDED_PERSONALITY,
+)
+from . import impairment  # noqa: F401  REBIS impairment: tuner bank + motor gate
+from .impairment import TunerBank, MotorGate, ImpairmentProfile  # noqa: F401
 
-__version__ = "0.21.0"  # the split: TRVVTH gate extracted to the standalone trvvth package (any agent can import the gate); anchorage/alethic now wired wrappers; new soul.py + memory.py (the SOUL.md/MEMORY.md design as code, with templates for other AIs)
+__version__ = "0.22.0"  # REBIS bridge built: roster code + hash-chained proof log + VESTIGATOR/JANVS tasked + pen seats DECIDED synergy + impairment model wired (2026-12-25) # was 0.21.0  # the split: TRVVTH gate extracted to the standalone trvvth package (any agent can import the gate); anchorage/alethic now wired wrappers; new soul.py + memory.py (the SOUL.md/MEMORY.md design as code, with templates for other AIs)

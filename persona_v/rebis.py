@@ -171,7 +171,10 @@ ANCHOR_TIER = "attested (charter §IV, system-level)"
 # names the first broken seat.
 
 GENESIS = "REBIS-SINVSYSV-GENESIS"
-ENTRY_KINDS = ("run_started", "run_ended", "reassignment")
+# sim_event seated 2026-12-25 with the sim harness (persona_v/sim.py):
+# readings and dispositions enter the same chain, legal only inside
+# an open run -- VESTIGATOR replays that legality below.
+ENTRY_KINDS = ("run_started", "run_ended", "reassignment", "sim_event")
 
 
 def _canonical(entry: dict) -> str:
@@ -267,8 +270,9 @@ class ProofLog:
             raise RebisRefusal(
                 reasoning=f"unknown proof entry kind {kind!r}",
                 proof=f"legal kinds are {ENTRY_KINDS}",
-                lift="log only run_started, run_ended, or reassignment; "
-                     "a new kind is a charter amendment, the founder's pen")
+                lift="log only run_started, run_ended, reassignment, or "
+                     "sim_event; a new kind is a charter amendment, "
+                     "the founder's pen")
         prev = self._entries[-1]["hash"] if self._entries else GENESIS
         entry = {
             "seq": len(self._entries),
@@ -641,6 +645,27 @@ def vestigator_proof_check(entries: Iterable[dict]) -> ProofVerdict:
                     f"{assignments[sid]!r}")
             else:
                 assignments[sid] = new
+        elif kind == "sim_event":
+            # MECHANISM: sim readings/dispositions are legal only
+            # inside an open run, addressed to a chartered seat,
+            # perceived within the seated [0, 1] scale.
+            if open_run is None or entry.get("run_id") != open_run:
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: sim_event outside an open run "
+                    f"(run_id {entry.get('run_id')!r}, open run "
+                    f"{open_run!r}) -- sim proof rides inside runs")
+            elif payload.get("event") == "reading" and (
+                    payload.get("seat_id") not in assignments
+                    or not isinstance(payload.get("perceived"),
+                                      (int, float))
+                    or isinstance(payload.get("perceived"), bool)
+                    or not 0.0 <= payload["perceived"] <= 1.0):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: sim reading seat/perceived illegal "
+                    f"({payload.get('seat_id')!r}, "
+                    f"{payload.get('perceived')!r})")
         else:
             legal = False
             reasoning.append(f"seq {seq}: unknown entry kind {kind!r}")

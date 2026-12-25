@@ -93,6 +93,57 @@ OPEN_WEIGHT = 1.0
 
 _MODES = ("cartesian", "representative")
 
+# -- REBIS SINVSYSV wiring (seated 2026-12-25, sim harness strike) ------------
+# DOCTRINE: four of five chorus senses map clean onto REBIS seats; the
+# fifth parts -- chorus touch is an INPUT channel (tool-contact),
+# VOCALIS is an OUTPUT office (talking/singing). There is no touch
+# seat in REBIS and no voice seat in CHORUS. That seam is the
+# founder's pen. Options, printed in every report, none decided here:
+#   A substitution (touch re-seated as VOCALIS) -- breaks pinned counts
+#   B sixth axis (VOCALIS alongside touch) -- breaks tuner invariant
+#   C VOCALIS output-only overlay (touch stays input)
+#   D dual-tag overlay (touch agents tagged VOCALIS behind the flag)
+#   E twins-only (coordinator/VESTIGATOR/JANVS around the run)
+# Implemented: "off" (default; report prints not-yet-wired honestly),
+# "twins_only" (E), "overlay" (C+E: seat tags + twins gating, touch
+# UNSEATED, VOCALIS named as output seat). A/B/D refuse fail-closed
+# with reasoning/proof/lift until the founder seats one.
+# Jung credited — Psychological Types 1921 — Personality lettering system used with attestation, not theft. REBIS SINVSYSV builds upon Jung + SINVSYSV.
+
+SENSE_TO_SEAT = {
+    "sight": "VISVS",
+    "hearing": "AUDITVS",
+    "touch": None,        # UNSEATED -- founder pen (see options above)
+    "taste": "GVSTVS",
+    "smell": "ODORATVS",
+}
+REBIS_WIRINGS = ("off", "twins_only", "overlay")
+_REBIS_PEN_WIRINGS = ("substitute_touch_vocalis", "sixth_axis", "dual_tag")
+
+
+def _check_rebis_wiring(rebis_wiring: str) -> str:
+    if rebis_wiring in _REBIS_PEN_WIRINGS:
+        raise ChorusError(
+            f"REFUSED: rebis_wiring {rebis_wiring!r} seats the "
+            f"touch/VOCALIS seam, which is the founder's pen | proof: "
+            f"chorus touch is input (tool-contact), VOCALIS is output "
+            f"(talking/singing); options A-E printed in chorus.py | "
+            f"lift: the founder seats substitution, sixth axis, or "
+            f"dual-tag; until then use 'off', 'twins_only', or 'overlay'")
+    if rebis_wiring not in REBIS_WIRINGS:
+        raise ChorusError(
+            f"REFUSED: unknown rebis_wiring {rebis_wiring!r} | proof: "
+            f"legal wirings are {REBIS_WIRINGS} | lift: name a legal "
+            f"wiring; the seam options are the founder's pen")
+    return rebis_wiring
+
+
+def rebis_seat_map() -> dict:
+    """The sense->seat map with the seam printed, never hidden."""
+    return {sense: (seat_name or "UNSEATED -- founder pen "
+                    "(touch input vs VOCALIS output)")
+            for sense, seat_name in SENSE_TO_SEAT.items()}
+
 
 class ChorusError(Exception):
     """Fail-closed: the harness refuses to compose what it cannot justify."""
@@ -116,6 +167,8 @@ class AgentSpec:
     moon: int            # 1-13
     seed: int
     gender_override: bool = False  # True if the name came from outside its choir
+    rebis_seat: str | None = None    # REBIS seat name under overlay wiring
+    rebis_office: str | None = None  # its chartered office
 
 
 @dataclass
@@ -158,7 +211,8 @@ def _draw_name(names, flavor_no: int, gender: str, rng: random.Random):
 
 def compose_matrix(prompt: str, *, mode: str = "representative",
                    tongues: tuple = DEFAULT_TONGUES,
-                   seed: int = 0) -> list[AgentSpec]:
+                   seed: int = 0,
+                   rebis_wiring: str = "off") -> list[AgentSpec]:
     """Compose the agent matrix for one prompt.
 
     MECHANISM: cartesian = 5 x L x 2 AgentSpecs; representative = 5 + L + 2.
@@ -173,6 +227,7 @@ def compose_matrix(prompt: str, *, mode: str = "representative",
             raise ChorusError(f"unknown tongue {t!r}; want one of {tuple(TONGUES)}")
     if not prompt or not prompt.strip():
         raise ChorusError("the chorus needs a prompt; silence is not a prompt")
+    _check_rebis_wiring(rebis_wiring)
 
     flavors, names, jobs = _canon()
     rng = random.Random(seed)
@@ -189,6 +244,13 @@ def compose_matrix(prompt: str, *, mode: str = "representative",
                        for s in SENSES)
         moon = arng.randrange(1, 14)
         flavor_name = flavors[flavor_no].name
+        # MECHANISM: seat overlay is a pure function of sense -- zero
+        # extra RNG draws, so seed->matrix determinism is preserved.
+        rebis_seat = rebis_office = None
+        if rebis_wiring == "overlay" and SENSE_TO_SEAT[sense]:
+            from .rebis import seat as _rebis_seat
+            seated = _rebis_seat(SENSE_TO_SEAT[sense])
+            rebis_seat, rebis_office = seated.name, seated.office
         return AgentSpec(
             sense=sense, tongue=tongue, gender=gender,
             trade=trade_no, trade_name=trade_name,
@@ -196,6 +258,7 @@ def compose_matrix(prompt: str, *, mode: str = "representative",
             flavor=flavor_no, flavor_name=flavor_name,
             tuners=tuners, moon=moon, seed=seed,
             gender_override=override,
+            rebis_seat=rebis_seat, rebis_office=rebis_office,
         )
 
     salt = 0
@@ -273,49 +336,147 @@ def stub_runner(ctx: dict) -> str:
 def run_chorus(prompt: str, *, mode: str = "representative",
                tongues: tuple = DEFAULT_TONGUES, seed: int = 0,
                ledger_dir: str | Path = "ledger",
-               runner=stub_runner) -> dict:
+               runner=stub_runner,
+               rebis_wiring: str = "off",
+               coordinator=None) -> dict:
     """Prompt in, chorus out.
 
     For each AgentSpec: deploy, run the working ultra-verbose through the
     runner, record the verdict as a grounded claim, shadow-audit the
     ledger, and mark the verdict justified only if no flags stand
     unresolved. Returns the full report dict.
-    """
-    specs = compose_matrix(prompt, mode=mode, tongues=tongues, seed=seed)
-    agents = [deploy(spec, ledger_dir, index) for index, spec in enumerate(specs)]
-    verdicts: list[dict] = []
 
-    for agent in agents:
-        spec = agent.spec
-        lg = agent.ledger
-        lg.thought(f"Prompt received: {prompt!r}", minor=False)
-        lg.thought(f"Reasoning as {spec.sense}-dominant ({SENSE_CHANNELS[spec.sense]}), "
-                   f"in {spec.tongue}, as {spec.gender}.", minor=True)
-        verdict = runner({"spec": spec, "prompt": prompt, "ledger": lg})
-        lg.claim(f"Verdict: {verdict}",
-                 f"sense={spec.sense} tongue={spec.tongue} gender={spec.gender} "
-                 f"trade={spec.trade_name} name={spec.name_title} "
-                 f"flavor={spec.flavor_name} seed={spec.seed}")
-        # -- the shadow loop ---------------------------------------------------
-        report = shadow.run_audit(lg.events())
-        shadow.apply_report(lg, report)
-        flags = shadow.unresolved(lg)
-        justified = not flags
-        if not justified:
-            lg.observation(f"Verdict marked UNJUSTIFIED: {len(flags)} unresolved "
-                           f"shadow flag(s) -- record-only mode.", minor=False)
-        lg.close(f"CHORUS working complete; verdict justified={justified}.")
-        verdicts.append({
-            "sense": spec.sense, "tongue": spec.tongue, "gender": spec.gender,
-            "verdict": verdict, "justified": justified,
-            "unresolved_flags": len(flags),
-            "ledger": str(agent.ledger_path),
+    REBIS wiring (2026-12-25): rebis_wiring "off" (default) leaves the
+    run exactly as seated, report printing not-yet-wired honestly.
+    "twins_only" gates the run through JANVS/VESTIGATOR inside a REBIS
+    run; "overlay" adds seat tags + personality specs (touch stays
+    UNSEATED, VOCALIS is the output seat -- founder pen). Seat gender
+    never overrides agent gender: a mismatch is named, not resolved.
+    """
+    _check_rebis_wiring(rebis_wiring)
+    specs = compose_matrix(prompt, mode=mode, tongues=tongues, seed=seed,
+                           rebis_wiring=rebis_wiring)
+
+    coord = gate_in = None
+    if rebis_wiring != "off":
+        from .rebis import (RebisCoordinator, janvs_gate,
+                            vestigator_proof_check)
+        coord = coordinator or RebisCoordinator()
+        verdict_in = vestigator_proof_check(coord.proof_log.entries)
+        gate_in = janvs_gate("in", verdict_in,
+                             subject=f"chorus prompt {prompt!r}")
+        if not gate_in.admitted:
+            raise ChorusError(
+                f"REFUSED: JANVS refuses the chorus at the in face: "
+                f"{gate_in.reasoning} | proof: {gate_in.proof} | "
+                f"lift: {gate_in.lift}")
+        coord.start_run(run_id=f"chorus-{seed}-{mode}")
+
+    verdicts: list[dict] = []
+    try:
+        agents = [deploy(spec, ledger_dir, index)
+                  for index, spec in enumerate(specs)]
+        for agent in agents:
+            spec = agent.spec
+            lg = agent.ledger
+            lg.thought(f"Prompt received: {prompt!r}", minor=False)
+            lg.thought(f"Reasoning as {spec.sense}-dominant ({SENSE_CHANNELS[spec.sense]}), "
+                       f"in {spec.tongue}, as {spec.gender}.", minor=True)
+            personality = None
+            if coord is not None and spec.rebis_seat:
+                personality = coord.personality_spec(spec.rebis_seat)
+                lg.thought(
+                    f"REBIS seat {spec.rebis_seat} ({spec.rebis_office}): "
+                    f"{personality.describe()}", minor=False)
+            ctx = {"spec": spec, "prompt": prompt, "ledger": lg,
+                   "rebis_seat": spec.rebis_seat,
+                   "personality": personality, "coordinator": coord}
+            verdict = runner(ctx)
+            lg.claim(f"Verdict: {verdict}",
+                     f"sense={spec.sense} tongue={spec.tongue} gender={spec.gender} "
+                     f"trade={spec.trade_name} name={spec.name_title} "
+                     f"flavor={spec.flavor_name} seed={spec.seed}"
+                     + (f" rebis_seat={spec.rebis_seat}"
+                        if spec.rebis_seat else ""))
+            # -- the shadow loop ---------------------------------------------------
+            report = shadow.run_audit(lg.events())
+            shadow.apply_report(lg, report)
+            flags = shadow.unresolved(lg)
+            justified = not flags
+            if not justified:
+                lg.observation(f"Verdict marked UNJUSTIFIED: {len(flags)} unresolved "
+                               f"shadow flag(s) -- record-only mode.", minor=False)
+            lg.close(f"CHORUS working complete; verdict justified={justified}.")
+            row = {
+                "sense": spec.sense, "tongue": spec.tongue,
+                "gender": spec.gender,
+                "verdict": verdict, "justified": justified,
+                "unresolved_flags": len(flags),
+                "ledger": str(agent.ledger_path),
+                "rebis_seat": spec.rebis_seat,
+            }
+            if coord is not None and spec.rebis_seat:
+                seat_gender = coord.assignment_of(spec.rebis_seat)
+                row["rebis_seat_gender"] = seat_gender
+                row["gender_mismatch"] = (
+                    seat_gender.lower() != spec.gender)
+                if row["gender_mismatch"]:
+                    row["gender_note"] = (
+                        f"agent {spec.gender} seated at {spec.rebis_seat} "
+                        f"({seat_gender}): named, not resolved -- the "
+                        f"matrix seats both genders, a REBIS seat holds "
+                        f"one assignment (founder pen)")
+                coord.proof_log.append(
+                    "sim_event", coord.active_run.run_id, {
+                        "event": "chorus_verdict", "sense": spec.sense,
+                        "tongue": spec.tongue, "gender": spec.gender,
+                        "rebis_seat": spec.rebis_seat,
+                        "verdict": str(verdict), "justified": justified})
+            verdicts.append(row)
+    finally:
+        # MECHANISM: a runner exception must never leave a REBIS run
+        # open -- a stuck run poisons every later call.
+        if coord is not None and coord.active_run is not None:
+            coord.end_run()
+
+    rebis_block = {
+        "wiring": rebis_wiring,
+        "seat_map": rebis_seat_map(),
+        "output_seat": "VOCALIS (Talking / Singing) -- no chorus "
+                       "input axis; founder pen on the seam",
+    }
+    if coord is None:
+        rebis_block["standing"] = (
+            "not-yet-wired (rebis_wiring='off'); touch/VOCALIS seam "
+            "is the founder's pen seat")
+    else:
+        from .rebis import (JUNG_CREDIT, janvs_gate,
+                            vestigator_proof_check)
+        verdict_out = vestigator_proof_check(coord.proof_log.entries)
+        gate_out = janvs_gate("out", verdict_out,
+                              subject="chorus report")
+        if not gate_out.admitted:
+            raise ChorusError(
+                f"REFUSED: JANVS refuses to release the chorus "
+                f"report: {gate_out.reasoning} | proof: "
+                f"{gate_out.proof} | lift: {gate_out.lift}")
+        rebis_block.update({
+            "standing": "wired: twins gating + seat overlay"
+                        if rebis_wiring == "overlay" else
+                        "wired: twins gating only",
+            "janvs_in": gate_in.admitted, "janvs_out": gate_out.admitted,
+            "vestigator_holds": verdict_out.holds,
+            "proof_entries": len(coord.proof_log),
+            "proof_head_hash": coord.proof_log.entries[-1]["hash"],
+            "gender_mismatches": sum(
+                1 for v in verdicts if v.get("gender_mismatch")),
+            "jung_credit": JUNG_CREDIT,
         })
 
     return {
         "prompt": prompt, "mode": mode, "seed": seed,
-        "tongues": list(tongues), "n_agents": len(agents),
-        "verdicts": verdicts,
+        "tongues": list(tongues), "n_agents": len(verdicts),
+        "verdicts": verdicts, "rebis": rebis_block,
     }
 
 

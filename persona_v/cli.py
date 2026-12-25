@@ -6,7 +6,7 @@ cli -- the command line of PERSONA V.
 
 Hypothesis
 ----------
-Twenty commands, each doing one thing, put the whole system in
+Twenty-one commands, each doing one thing, put the whole system in
 the operator's hands.
 
 Method
@@ -32,8 +32,12 @@ Operation: significator, four piles, horseshoe, count by trump
 number (Fool as 22), elemental dignities. coinage [key] -- the
 author's canonical coinages, verbatim and attributed. corpus
 [id] -- the honest reference library and its verdicts. rebis
-[--verify FILE] -- REBIS SINVSYSV: the 5 + 2 roster and personality
-specs, or VESTIGATOR's proof-check of a REBIS proof log.
+[--verify FILE] [--sim SCENARIO] [--seed N] [--log FILE] -- REBIS
+SINVSYSV: the 5 + 2 roster and personality specs, VESTIGATOR's
+proof-check of a REBIS proof log, or a sim-harness scenario run
+(seats perceive, proof records, JANVS gates). chorus "prompt"
+[--mode] [--seed] [--ledger-dir] [--rebis-wiring] -- the CHORUS
+matrix, optionally REBIS-wired (off/twins_only/overlay).
 audit --apply resumes the ledger and writes the findings into it
 (flags as shadow_flag, watches as observations) -- accountability,
 on the record. Everything else is read-only: inspecting a ledger
@@ -413,8 +417,47 @@ def cmd_rebis(args) -> int:
     Read-only: listing seats and checking proof never mutate anything.
     Jung credited — Psychological Types 1921 — Personality lettering system used with attestation, not theft. REBIS SINVSYSV builds upon Jung + SINVSYSV.
     """
-    from .rebis import (JUNG_CREDIT, RebisCoordinator, load_proof_log,
+    from .rebis import (JUNG_CREDIT, ProofLog, RebisCoordinator,
+                        RebisRefusal, load_proof_log,
                         vestigator_proof_check)
+    if args.sim:
+        from .sim import SCENARIOS, run_scenario
+        coord = RebisCoordinator(
+            ProofLog(args.log) if args.log else None)
+        try:
+            report = run_scenario(args.sim, seed=args.seed,
+                                  coordinator=coord)
+        except RebisRefusal as exc:
+            print(f"REFUSED: {exc.reasoning}")
+            print(f"  proof: {exc.proof}")
+            print(f"  lift: {exc.lift}")
+            print(f"  seated scenarios: {tuple(SCENARIOS)}")
+            return 1
+        print(f"REBIS SIM {report['scenario']} seed={report['seed']} "
+              f"run={report['run_id']}")
+        for r in report["readings"]:
+            print(f"  {r['seat']:<10} tick {r['tick']} {r['label']}: "
+                  f"presented {r['presented']} tuner {r['tuner_weight']} "
+                  f"perceived {r['perceived']} [{r['standing']}]")
+        for d in report["dispositions"]:
+            print(f"  disposition: {d['event']} -- {d['standing']}")
+        m = report["metrics"]
+        print(f"  metrics: {m['n_readings']} readings, clear {m['clear']}, "
+              f"faint {m['faint']}, missed {m['missed']}, "
+              f"motor-blocked {m['motor_blocked']}, "
+              f"mean perceived {m['mean_perceived']}")
+        print(f"  conservation: allocated+reserve "
+              f"{m['conservation']['allocated_plus_reserve']} = total "
+              f"{m['conservation']['total']} (reserve "
+              f"{m['conservation']['reserve']})")
+        print(f"  proof: {report['proof']['entries']} entries, "
+              f"VESTIGATOR holds={report['proof']['vestigator_holds']}, "
+              f"JANVS in={report['proof']['janvs_in']} "
+              f"out={report['proof']['janvs_out']}")
+        for ns in report["not_seated"]:
+            print(f"  NOT-SEATED: {ns}")
+        print(JUNG_CREDIT)
+        return 0
     if args.verify:
         verdict = vestigator_proof_check(load_proof_log(args.verify))
         print(f"VESTIGATOR proof-check of {args.verify}: "
@@ -433,6 +476,44 @@ def cmd_rebis(args) -> int:
     print(f"  — REBIS -- Coordinator -- Both in one; assigns "
           f"(reassignment between runs only, logged as proof)")
     print(JUNG_CREDIT)
+    return 0
+
+
+def cmd_chorus(args) -> int:
+    """CHORUS matrix run, optionally REBIS-wired.
+
+    Jung credited — Psychological Types 1921 — Personality lettering system used with attestation, not theft. REBIS SINVSYSV builds upon Jung + SINVSYSV.
+    """
+    from .chorus import ChorusError, find_balance, run_chorus
+    from .rebis import ProofLog, RebisCoordinator
+    coord = None
+    if args.rebis_wiring != "off":
+        coord = RebisCoordinator(
+            ProofLog(args.log) if args.log else None)
+    try:
+        report = run_chorus(args.prompt, mode=args.mode, seed=args.seed,
+                            ledger_dir=args.ledger_dir,
+                            rebis_wiring=args.rebis_wiring,
+                            coordinator=coord)
+    except ChorusError as exc:
+        print(str(exc))
+        return 1
+    balance = find_balance(report)
+    print(f"CHORUS {args.mode} seed={args.seed}: {report['n_agents']} "
+          f"agents, {balance['n_justified']} justified, balance "
+          f"{balance['balance']!r}")
+    for c in balance["clusters"]:
+        print(f"  cluster {c['verdict']!r}: n={c['n']} "
+              f"senses={c['senses']}")
+    rebis = report["rebis"]
+    print(f"  REBIS wiring: {rebis['wiring']} -- {rebis['standing']}")
+    print(f"  seat map: {rebis['seat_map']}")
+    if "proof_head_hash" in rebis:
+        print(f"  proof: {rebis['proof_entries']} entries, head "
+              f"{rebis['proof_head_hash'][:16]}..., VESTIGATOR "
+              f"holds={rebis['vestigator_holds']}, JANVS "
+              f"in={rebis['janvs_in']} out={rebis['janvs_out']}, "
+              f"gender mismatches named: {rebis['gender_mismatches']}")
     return 0
 
 
@@ -558,6 +639,28 @@ def build_parser() -> argparse.ArgumentParser:
     prb.add_argument("--verify", default=None, metavar="FILE",
                      help="VESTIGATOR proof-check a REBIS proof log "
                           "(.jsonl): chain + assignment legality")
+    prb.add_argument("--sim", default=None, metavar="SCENARIO",
+                     help="run a REBIS sim scenario (baseline, "
+                          "specialist, blindness, acute-blindness, "
+                          "aphonia, motor-constraint, anomaly, "
+                          "reassignment-probe, dance)")
+    prb.add_argument("--seed", type=int, default=None,
+                     help="sim seed (reproducible readings)")
+    prb.add_argument("--log", default=None, metavar="FILE",
+                     help="proof log .jsonl to append the sim run to")
+    pch = sub.add_parser("chorus",
+                         help="CHORUS matrix run, optionally "
+                              "REBIS-wired")
+    pch.add_argument("prompt", help="the prompt, in plain words")
+    pch.add_argument("--mode", default="representative",
+                     choices=("representative", "cartesian"))
+    pch.add_argument("--seed", type=int, default=0)
+    pch.add_argument("--ledger-dir", default="ledger")
+    pch.add_argument("--rebis-wiring", default="off",
+                     help="off | twins_only | overlay (seam options "
+                          "are the founder's pen)")
+    pch.add_argument("--log", default=None, metavar="FILE",
+                     help="REBIS proof log .jsonl for wired runs")
     return p
 
 
@@ -585,6 +688,7 @@ def main(argv: list[str] | None = None) -> int:
         "coinage": cmd_coinage,
         "corpus": cmd_corpus,
         "rebis": cmd_rebis,
+        "chorus": cmd_chorus,
     }[args.command](args)
 
 

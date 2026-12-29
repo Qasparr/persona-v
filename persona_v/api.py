@@ -791,6 +791,154 @@ def get_unresolved(wid: str):
     return [_event_json(e) for e in unresolved(_ledger(wid))]
 
 
+# ----------------------------------------------------------------------
+# REBIS expansion surface (seat 17, built 2026-12-29)
+# MECHANISM: one seeded coordinator + claims ledger behind /rebis/*;
+# refusals surface as 422 with reasoning/proof/lift entire -- the API
+# never flattens a gate into a bare error. Jung credited —
+# Psychological Types 1921 — Personality lettering system used with
+# attestation, not theft. REBIS SINVSYSV builds upon Jung + SINVSYSV.
+# ----------------------------------------------------------------------
+
+from .rebis import (JUNG_CREDIT as _REBIS_JUNG, RebisRefusal,
+                    vestigator_proof_check as _vpc)
+from .rebis_seats import (ClaimsLedger, bind_janvs_verdict,
+                          encode_shorthand, log_digest, phase_schedule,
+                          run_policy, seats_report, seeded_coordinator,
+                          verify_shorthand)
+from .sim import SCENARIOS as _SIM_SCENARIOS, Stimulus as _Stimulus
+
+_rebis_coord = seeded_coordinator(93)
+_rebis_claims = ClaimsLedger(_rebis_coord)
+
+
+def _rebis_guard(fn):
+    try:
+        return fn()
+    except RebisRefusal as exc:
+        raise HTTPException(422, {"reasoning": exc.reasoning,
+                                  "proof": exc.proof,
+                                  "lift": exc.lift})
+
+
+class RebisClaimIn(BaseModel):
+    claimant: str
+    text: str
+    evidence: str = ""
+
+
+class RebisClaimMoveIn(BaseModel):
+    seat: str
+    grounds: str = ""
+
+
+class RebisResolveIn(BaseModel):
+    standing: str = "proven"
+
+
+class RebisBindIn(BaseModel):
+    direction: str = "out"
+    subject: str = ""
+    run_id: Optional[str] = None
+
+
+@app.get("/rebis/seats")
+def rebis_seats():
+    """Seats 11-19 board: built surfaces, untouched pen/hardware."""
+    return seats_report()
+
+
+@app.get("/rebis/roster")
+def rebis_roster():
+    return {"seats": [s.describe()
+                      for s in _rebis_coord.roster_specs()],
+            "assignments": _rebis_coord.assignments,
+            "jung_credit": _REBIS_JUNG}
+
+
+@app.get("/rebis/scenarios")
+def rebis_scenarios():
+    return {"scenarios": sorted(_SIM_SCENARIOS),
+            "policies": ["shadow", "noisy", "adversarial"],
+            "jung_credit": _REBIS_JUNG}
+
+
+@app.post("/rebis/sim/{scenario}")
+def rebis_sim(scenario: str, policy: Optional[str] = None,
+              amplitude: float = 0.1):
+    """Run a scenario (optionally under a seat-15 policy) in proof."""
+    from .sim import run_scenario
+    if policy:
+        return _rebis_guard(lambda: run_policy(
+            scenario, policy, amplitude, coordinator=_rebis_coord))
+    return _rebis_guard(lambda: run_scenario(
+        scenario, coordinator=_rebis_coord))
+
+
+@app.get("/rebis/claims")
+def rebis_claims_list():
+    return _rebis_claims.report()
+
+
+@app.post("/rebis/claims", status_code=201)
+def rebis_claim_assert(body: RebisClaimIn):
+    return _rebis_guard(lambda: _rebis_claims.assert_claim(
+        body.claimant, body.text, body.evidence).as_dict())
+
+
+@app.post("/rebis/claims/{claim_id}/corroborate")
+def rebis_claim_corroborate(claim_id: str, body: RebisClaimMoveIn):
+    return _rebis_guard(lambda: _rebis_claims.corroborate(
+        claim_id, body.seat).as_dict())
+
+
+@app.post("/rebis/claims/{claim_id}/contest")
+def rebis_claim_contest(claim_id: str, body: RebisClaimMoveIn):
+    return _rebis_guard(lambda: _rebis_claims.contest(
+        claim_id, body.seat, body.grounds).as_dict())
+
+
+@app.post("/rebis/claims/{claim_id}/resolve")
+def rebis_claim_resolve(claim_id: str, body: RebisResolveIn):
+    return _rebis_guard(lambda: _rebis_claims.resolve(
+        claim_id, body.standing).as_dict())
+
+
+@app.post("/rebis/janvs/bind")
+def rebis_janvs_bind(body: RebisBindIn):
+    """Bind a JANVS verdict to log head + run id (seat 13)."""
+    return _rebis_guard(lambda: bind_janvs_verdict(
+        _rebis_coord, body.direction, body.subject, body.run_id))
+
+
+@app.get("/rebis/proof")
+def rebis_proof():
+    entries = _rebis_coord.proof_log.entries
+    verdict = _vpc(entries)
+    return {"entries": len(entries),
+            "head_hash": _rebis_coord.proof_log.head_hash,
+            "log_digest": log_digest(entries),
+            "vestigator_holds": verdict.holds,
+            "reasoning": list(verdict.reasoning),
+            "jung_credit": _REBIS_JUNG}
+
+
+@app.get("/rebis/shorthand")
+def rebis_shorthand():
+    """Ledger-as-record shorthand surface (seat 19), verified."""
+    entries = _rebis_coord.proof_log.entries
+    text = encode_shorthand(entries)
+    return {"shorthand": text,
+            "verification": verify_shorthand(text, entries)}
+
+
+@app.get("/rebis/phase/{seat_name}")
+def rebis_phase(seat_name: str, tick: int = 0, intensity: float = 0.9):
+    """Phase-band schedule for one seat's stimulus (seat 16)."""
+    return _rebis_guard(lambda: phase_schedule(
+        [_Stimulus(seat_name, intensity, "api-probe", tick=tick)]))
+
+
 def serve(argv: list[str] | None = None) -> int:
     """Console entry point: ``persona-v-serve [--host H] [--port P]``.
 

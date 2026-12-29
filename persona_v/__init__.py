@@ -112,4 +112,13 @@ from .proprioception import (  # noqa: F401  G SEATED 2026-12-29 founder order
     proprioception_proposal, seat_proprioception, BodyStateOffice, OFFICE,
 )
 
-__version__ = "0.25.0"  # G SEATED: PROPRIOCEPTIO RSV-T3 body-state office beside the twins wired, proof-logged, VESTIGATOR-replayed (2026-12-29 founder order) # was 0.24.0  # REBIS expansion in synergy: Vocare lifecycle + terminal board proof log + convergence loop wired, proprioception seat proposed NOT-SEATED (2026-12-28) # was 0.23.0  # REBIS sim harness + CHORUS wiring: seats perceive in proof-chained runs, JANVS gates, touch seam printed founder pen (2026-12-25) # was 0.22.0  # REBIS bridge built: roster code + hash-chained proof log + VESTIGATOR/JANVS tasked + pen seats DECIDED synergy + impairment model wired (2026-12-25) # was 0.21.0  # the split: TRVVTH gate extracted to the standalone trvvth package (any agent can import the gate); anchorage/alethic now wired wrappers; new soul.py + memory.py (the SOUL.md/MEMORY.md design as code, with templates for other AIs)
+from .rebis_seats import (  # noqa: F401  REBIS seats 11-19 BUILT 2026-12-29
+    ClaimsLedger, LogicalClock, seeded_coordinator, log_bytes,
+    log_digest, bind_janvs_verdict, verify_janvs_binding,
+    vestigator_reexecute, apply_policy, run_policy, POLICIES,
+    band_of, band_fires, next_fire, phase_schedule, scheduled_scenario,
+    DeterministicLocalSeatAgent, SeatAgentRegistry, make_seat_agents,
+    encode_shorthand, decode_shorthand, verify_shorthand, seats_report,
+)
+
+__version__ = "0.26.0"  # REBIS seats 11-19 BUILT: claims ledger (no seat proves its own claim), VESTIGATOR re-execution, JANVS head+run binding, logical clock byte-identical logs, shadow/noisy/adversarial policies, Gmega 13/22/31 phase bands, /rebis API + CLI surface, deterministic-local seat agents, shorthand record surface (2026-12-29) # was 0.25.0  # G SEATED: PROPRIOCEPTIO RSV-T3 body-state office beside the twins wired, proof-logged, VESTIGATOR-replayed (2026-12-29 founder order) # was 0.24.0  # REBIS expansion in synergy: Vocare lifecycle + terminal board proof log + convergence loop wired, proprioception seat proposed NOT-SEATED (2026-12-28) # was 0.23.0  # REBIS sim harness + CHORUS wiring: seats perceive in proof-chained runs, JANVS gates, touch seam printed founder pen (2026-12-25) # was 0.22.0  # REBIS bridge built: roster code + hash-chained proof log + VESTIGATOR/JANVS tasked + pen seats DECIDED synergy + impairment model wired (2026-12-25) # was 0.21.0  # the split: TRVVTH gate extracted to the standalone trvvth package (any agent can import the gate); anchorage/alethic now wired wrappers; new soul.py + memory.py (the SOUL.md/MEMORY.md design as code, with templates for other AIs)

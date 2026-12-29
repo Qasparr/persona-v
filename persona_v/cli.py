@@ -487,6 +487,70 @@ def cmd_rebis(args) -> int:
               f"{demo['motor_gate_width']}")
         print(JUNG_CREDIT)
         return 0
+    if args.seats:
+        # Seats 11-19 built 2026-12-29: one seeded chain exercises
+        # claims, policies, phase bands, agents, binding,
+        # re-execution, shorthand -- printed, proof-chained.
+        from .rebis import vestigator_proof_check as _vpc2
+        from .rebis_seats import (ClaimsLedger, apply_policy,
+                                  bind_janvs_verdict, encode_shorthand,
+                                  log_digest, make_seat_agents,
+                                  phase_schedule, seats_report,
+                                  seeded_coordinator, verify_shorthand,
+                                  vestigator_reexecute)
+        from .sim import SCENARIOS, RebisSim
+        coord = seeded_coordinator(93)
+        for row in seats_report()["seats"]:
+            print(f"  seat {row['seat']}: {row['name']} "
+                  f"[{row['surface']}]")
+        ledger = ClaimsLedger(coord)
+        claim = ledger.assert_claim(
+            "VISVS", "the presented world reads clear",
+            evidence="baseline scenario")
+        try:
+            ledger.corroborate(claim.claim_id, "VISVS")
+            print("  claims: SELF-CORROBORATION ADMITTED -- LAW BROKEN")
+        except RebisRefusal as exc:
+            print(f"  claims: self-corroboration refused -- "
+                  f"{exc.reasoning}")
+        ledger.corroborate(claim.claim_id, "AUDITVS")
+        ledger.resolve(claim.claim_id, "proven")
+        print(f"  claims: {claim.claim_id} proven on AUDITVS "
+              f"corroboration (no seat proves its own claim)")
+        derived = apply_policy(SCENARIOS["baseline"], "shadow")
+        report = RebisSim(coord).run(derived)
+        print(f"  policy: shadow run {report['run_id']} readings "
+              f"{report['metrics']['n_readings']} "
+              f"(base + shadow seats)")
+        sched = phase_schedule(SCENARIOS["baseline"].stimuli)
+        print(f"  phase: Gmega {sched['bands_hz']} max delay "
+              f"{sched['max_delay']} ticks")
+        agents = make_seat_agents()
+        agent_run = agents.run_perception(
+            coord, SCENARIOS["baseline"].stimuli, label="cli")
+        print(f"  agents: {agents.seats()} deterministic-local, "
+              f"external=False, readings "
+              f"{len(agent_run['readings'])}")
+        bound = bind_janvs_verdict(coord, "out",
+                                   subject="seats demonstration")
+        print(f"  janvs: admitted={bound['admitted']} bound to "
+              f"head {bound['bound_head'][:16]}... run "
+              f"{bound['bound_run_id']}")
+        reexec = vestigator_reexecute(coord.proof_log.entries,
+                                      derived)
+        print(f"  vestigator re-execution: holds={reexec['holds']} "
+              f"({reexec['readings_compared']} readings compared)")
+        text = encode_shorthand(coord.proof_log.entries)
+        check = verify_shorthand(text, coord.proof_log.entries)
+        print(f"  shorthand: {check['lines']} lines, "
+              f"holds={check['holds']}; log digest "
+              f"{log_digest(coord.proof_log.entries)[:16]}... "
+              f"(logical clock, byte-identical per seed)")
+        verdict = _vpc2(coord.proof_log.entries)
+        print(f"  proof: {len(coord.proof_log)} entries, "
+              f"VESTIGATOR holds={verdict.holds}")
+        print(JUNG_CREDIT)
+        return 0 if verdict.holds and reexec["holds"] else 1
     if args.expansion:
         from .convergence import run_convergence
         from .proprioception import proprioception_proposal
@@ -724,6 +788,11 @@ def build_parser() -> argparse.ArgumentParser:
                      help="REBIS expansion (2026-12-28): Vocare "
                           "lifecycle + terminal board + convergence "
                           "loop run in proof; proprioception proposal")
+    prb.add_argument("--seats", action="store_true",
+                     help="REBIS seats 11-19 built (2026-12-29): "
+                          "claims ledger, re-execution, JANVS "
+                          "binding, logical clock, policies, phase "
+                          "bands, seat agents, shorthand record")
     prb.add_argument("--proprioception", action="store_true",
                      help="print the proprioception office (G seated) "
                           "(NOT-SEATED, founder pen)")

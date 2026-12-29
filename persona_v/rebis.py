@@ -182,7 +182,11 @@ GENESIS = "REBIS-SINVSYSV-GENESIS"
 # carries the whole history; VESTIGATOR replays each kind's legality.
 ENTRY_KINDS = ("run_started", "run_ended", "reassignment", "sim_event",
                "vocare_event", "terminal_board", "convergence_event",
-               "body_state")  # G seated by founder order 2026-12-29
+               "body_state",  # G seated by founder order 2026-12-29
+               # Seats 11-19 built 2026-12-29 (persona_v/rebis_seats.py):
+               # claim_event (claims ledger, no seat proves its own
+               # claim), janvs_verdict (verdict bound to head + run).
+               "claim_event", "janvs_verdict")
 
 
 def _canonical(entry: dict) -> str:
@@ -268,6 +272,15 @@ class ProofLog:
     @property
     def entries(self) -> list[dict]:
         return [dict(e) for e in self._entries]
+
+    @property
+    def head_hash(self) -> str:
+        """Hash of the last entry, or GENESIS on an empty log.
+
+        MECHANISM (seat 13): JANVS verdicts bind to this head; the
+        binding entry's prev_hash is this value by construction.
+        """
+        return self._entries[-1]["hash"] if self._entries else GENESIS
 
     def __len__(self) -> int:
         return len(self._entries)
@@ -600,6 +613,8 @@ def vestigator_proof_check(entries: Iterable[dict]) -> ProofVerdict:
 
     assignments = {s.seat_id: s.charter_assignment for s in ROSTER}
     open_run: Optional[str] = None
+    runs_seen: list = []        # seat 13: verdicts bind a run of record
+    claims_seen: dict = {}      # seat 11: claim_id -> claimant
     legal = True
     for entry in entries:
         kind, payload = entry.get("kind"), entry.get("payload", {})
@@ -619,6 +634,7 @@ def vestigator_proof_check(entries: Iterable[dict]) -> ProofVerdict:
                     f"reassignment")
             else:
                 open_run = entry.get("run_id")
+                runs_seen.append(open_run)
         elif kind == "run_ended":
             if open_run is None or entry.get("run_id") != open_run:
                 legal = False
@@ -794,6 +810,88 @@ def vestigator_proof_check(entries: Iterable[dict]) -> ProofVerdict:
                     f"seq {seq}: body_state standing "
                     f"{payload.get('standing')!r} is not "
                     f"clear/faint/missed")
+        elif kind == "claim_event":
+            # MECHANISM (seat 11, built 2026-12-29): no seat proves
+            # its own claim alone, in replay as at the desk -- a
+            # corroboration/contest by the claimant, a proven
+            # resolution without a non-claimant corroborator, or a
+            # move on an unasserted claim is illegal however honest
+            # the hashes.
+            action = payload.get("action")
+            cid = payload.get("claim_id")
+            chartered = {s.name for s in ROSTER} | {"REBIS"}
+            if action not in ("asserted", "corroborated",
+                              "contested", "contest_withdrawn",
+                              "resolved"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: claim action {action!r} is not "
+                    f"asserted/corroborated/contested/"
+                    f"contest_withdrawn/resolved")
+            elif action == "asserted":
+                if payload.get("claimant") not in chartered \
+                        or not cid or cid in claims_seen:
+                    legal = False
+                    reasoning.append(
+                        f"seq {seq}: claim assertion claimant/id "
+                        f"illegal ({payload.get('claimant')!r}, "
+                        f"{cid!r})")
+                else:
+                    claims_seen[cid] = payload["claimant"]
+            elif cid not in claims_seen:
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: claim move on unasserted claim "
+                    f"{cid!r}")
+            elif action in ("corroborated", "contested",
+                            "contest_withdrawn") and (
+                    payload.get("seat") not in chartered
+                    or payload.get("seat") == claims_seen[cid]):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: claim {cid} {action} by "
+                    f"{payload.get('seat')!r} -- no seat proves or "
+                    f"contests its own claim alone")
+            elif action == "resolved" and (
+                    payload.get("standing") not in ("proven",
+                                                    "refuted")
+                    or (payload["standing"] == "proven" and not [
+                        s for s in payload.get("corroborators", [])
+                        if s != claims_seen[cid]])
+                    or (payload["standing"] == "refuted" and not
+                        payload.get("contesters"))):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: claim {cid} resolved "
+                    f"{payload.get('standing')!r} without the "
+                    f"other-seat standing the law requires")
+        elif kind == "janvs_verdict":
+            # MECHANISM (seat 13, built 2026-12-29): the verdict
+            # binds the head it was entered on (bound_head must be
+            # this entry's prev_hash) and a run of record before
+            # it. A verdict claiming another head or run is forged,
+            # however honest its own hash.
+            if payload.get("direction") not in ("in", "out") \
+                    or not isinstance(payload.get("admitted"), bool):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: janvs_verdict direction/admitted "
+                    f"illegal ({payload.get('direction')!r}, "
+                    f"{payload.get('admitted')!r})")
+            elif payload.get("bound_head") != entry.get("prev_hash"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: janvs_verdict bound_head does not "
+                    f"name the head it was entered on -- binding "
+                    f"forged")
+            elif payload.get("bound_run_id") not in runs_seen \
+                    or entry.get("run_id") \
+                    != payload.get("bound_run_id"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: janvs_verdict bound run "
+                    f"{payload.get('bound_run_id')!r} is not a run "
+                    f"of record before it")
         else:
             legal = False
             reasoning.append(f"seq {seq}: unknown entry kind {kind!r}")

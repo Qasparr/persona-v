@@ -108,8 +108,8 @@ from .terminal_board import TerminalBoard, TerminalBoardRefusal  # noqa: F401
 from .convergence import (  # noqa: F401  measured, never voted
     ConvergenceLoop, ConvergenceRefusal, run_convergence,
 )
-from .proprioception import (  # noqa: F401  proposal only, NOT-SEATED
-    proprioception_proposal, seat_proprioception,
+from .proprioception import (  # noqa: F401  G SEATED 2026-12-29 founder order
+    proprioception_proposal, seat_proprioception, BodyStateOffice, OFFICE,
 )
 
-__version__ = "0.24.0"  # REBIS expansion in synergy: Vocare lifecycle + terminal board proof log + convergence loop wired, proprioception seat proposed NOT-SEATED (2026-12-28) # was 0.23.0  # REBIS sim harness + CHORUS wiring: seats perceive in proof-chained runs, JANVS gates, touch seam printed founder pen (2026-12-25) # was 0.22.0  # REBIS bridge built: roster code + hash-chained proof log + VESTIGATOR/JANVS tasked + pen seats DECIDED synergy + impairment model wired (2026-12-25) # was 0.21.0  # the split: TRVVTH gate extracted to the standalone trvvth package (any agent can import the gate); anchorage/alethic now wired wrappers; new soul.py + memory.py (the SOUL.md/MEMORY.md design as code, with templates for other AIs)
+__version__ = "0.25.0"  # G SEATED: PROPRIOCEPTIO RSV-T3 body-state office beside the twins wired, proof-logged, VESTIGATOR-replayed (2026-12-29 founder order) # was 0.24.0  # REBIS expansion in synergy: Vocare lifecycle + terminal board proof log + convergence loop wired, proprioception seat proposed NOT-SEATED (2026-12-28) # was 0.23.0  # REBIS sim harness + CHORUS wiring: seats perceive in proof-chained runs, JANVS gates, touch seam printed founder pen (2026-12-25) # was 0.22.0  # REBIS bridge built: roster code + hash-chained proof log + VESTIGATOR/JANVS tasked + pen seats DECIDED synergy + impairment model wired (2026-12-25) # was 0.21.0  # the split: TRVVTH gate extracted to the standalone trvvth package (any agent can import the gate); anchorage/alethic now wired wrappers; new soul.py + memory.py (the SOUL.md/MEMORY.md design as code, with templates for other AIs)

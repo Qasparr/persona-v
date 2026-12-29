@@ -478,7 +478,13 @@ def cmd_rebis(args) -> int:
             print(f"  option {o['id']}: {o['name']} "
                   f"[{o['standing']}] breaks: {o['breaks']}")
         print(f"  recommendation: {p['recommendation']}")
-        print(f"  lift: {p['lift']}")
+        from .proprioception import seat_proprioception
+        office = seat_proprioception()
+        demo = office.read({"position": 0.9, "effort": 0.8,
+                            "contact": 1.0})
+        print(f"  RSV-T3 reading: standing {demo['standing']}, "
+              f"mean {demo['mean']}, motor gate "
+              f"{demo['motor_gate_width']}")
         print(JUNG_CREDIT)
         return 0
     if args.expansion:
@@ -719,7 +725,7 @@ def build_parser() -> argparse.ArgumentParser:
                           "lifecycle + terminal board + convergence "
                           "loop run in proof; proprioception proposal")
     prb.add_argument("--proprioception", action="store_true",
-                     help="print the proprioception seat proposal "
+                     help="print the proprioception office (G seated) "
                           "(NOT-SEATED, founder pen)")
     pch = sub.add_parser("chorus",
                          help="CHORUS matrix run, optionally "

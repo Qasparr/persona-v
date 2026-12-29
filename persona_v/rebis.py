@@ -181,7 +181,8 @@ GENESIS = "REBIS-SINVSYSV-GENESIS"
 # (measured convergence rounds, persona_v/convergence.py). One chain
 # carries the whole history; VESTIGATOR replays each kind's legality.
 ENTRY_KINDS = ("run_started", "run_ended", "reassignment", "sim_event",
-               "vocare_event", "terminal_board", "convergence_event")
+               "vocare_event", "terminal_board", "convergence_event",
+               "body_state")  # G seated by founder order 2026-12-29
 
 
 def _canonical(entry: dict) -> str:
@@ -762,6 +763,37 @@ def vestigator_proof_check(entries: Iterable[dict]) -> ProofVerdict:
                     f"seq {seq}: convergence standing "
                     f"{payload.get('standing')!r} is not a measured "
                     f"standing")
+        elif kind == "body_state":
+            # MECHANISM (G seated 2026-12-29, founder order "SEAT
+            # THE G"): PROPRIOCEPTIO RSV-T3 is a body-state office
+            # beside the twins, not a sixth sense: readings name
+            # RSV-T3, components position/effort/contact on [0,1],
+            # standing clear/faint/missed. A reading addressed to a
+            # sense seat, or off-scale, is illegal however honest
+            # the hashes -- the office perceives no stimuli.
+            comps = payload.get("components")
+            if payload.get("seat_id") != "RSV-T3":
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: body_state seat "
+                    f"{payload.get('seat_id')!r} is not RSV-T3 -- "
+                    f"the office beside the twins, not a sense")
+            elif not isinstance(comps, dict) or set(comps) != {
+                    "position", "effort", "contact"} or not all(
+                    isinstance(v, (int, float))
+                    and not isinstance(v, bool)
+                    and 0.0 <= v <= 1.0 for v in comps.values()):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: body_state components {comps!r} "
+                    f"off the seated [0, 1] scale")
+            elif payload.get("standing") not in (
+                    "clear", "faint", "missed"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: body_state standing "
+                    f"{payload.get('standing')!r} is not "
+                    f"clear/faint/missed")
         else:
             legal = False
             reasoning.append(f"seq {seq}: unknown entry kind {kind!r}")

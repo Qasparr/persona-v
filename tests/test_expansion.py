@@ -283,31 +283,42 @@ def test_convergence_bad_round_leaves_no_proof():
 
 # -- proprioception proposal ------------------------------------------------------
 
-def test_proprioception_proposal_seats_nothing():
+def test_proprioception_g_seated():
     p = proprioception_proposal()
-    assert p["standing"].startswith("NOT-SEATED")
+    assert p["standing"].startswith("SEATED")
     assert CANDIDATE_NAMES["TACTVS"] == 85
     assert CANDIDATE_NAMES["TACTVS"] == CANDIDATE_NAMES["CONVOKE"]
     assert CANDIDATE_NAMES["PROPRIOCEPTIO"] == 175
     assert [o["id"] for o in OPTIONS] == list("ABCDEFGH")
     assert p["recommendation"].startswith("G")
     assert p["lift"] and p["channel_spec"]["falsifier"]
-    # Nothing seated: roster 5 + 2, touch still UNSEATED.
+    # G seated beside the twins: roster 5 + 2 untouched, touch
+    # still UNSEATED (office, not sixth sense).
     assert [s.name for s in ROSTER] == [
         "AUDITVS", "VISVS", "ODORATVS", "GVSTVS", "VOCALIS",
         "VESTIGATOR", "JANVS"]
     assert SENSE_TO_SEAT["touch"] is None
+    office = seat_proprioception()
+    reading = office.read(
+        {"position": 0.9, "effort": 0.8, "contact": 1.0})
+    assert reading["seat_id"] == "RSV-T3"
+    assert reading["standing"] == "clear"
+    zeroed = office.read(
+        {"position": 0.0, "effort": 0.0, "contact": 0.0})
+    assert zeroed["standing"] == "missed"
+    assert zeroed["motor_gate_width"] == 0.0
+    assert zeroed["drift"] == 0.9
     with pytest.raises(RebisRefusal) as exc:
-        seat_proprioception()
+        office.read({"position": 2.0, "effort": 0.5, "contact": 0.5})
     _refusal(exc)
 
 
 # -- wiring -----------------------------------------------------------------------
 
 def test_expansion_wiring():
-    assert __version__ == "0.24.0"
+    assert __version__ == "0.25.0"
     for kind in ("vocare_event", "terminal_board",
-                 "convergence_event"):
+                 "convergence_event", "body_state"):
         assert kind in ENTRY_KINDS
     # One chain carries vocare + board + convergence entire.
     coord = _coord()

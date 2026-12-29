@@ -468,6 +468,72 @@ def cmd_rebis(args) -> int:
             print(f"  proof: {line}")
         print(f"  lift: {verdict.lift}")
         return 0 if verdict.holds else 1
+    if args.proprioception:
+        from .proprioception import proprioception_proposal
+        p = proprioception_proposal()
+        print(f"PROPRIOCEPTION SEAT -- {p['standing']}")
+        print(f"  office: {p['office']}")
+        print(f"  candidate names: {p['candidate_names']}")
+        for o in p["options"]:
+            print(f"  option {o['id']}: {o['name']} "
+                  f"[{o['standing']}] breaks: {o['breaks']}")
+        print(f"  recommendation: {p['recommendation']}")
+        print(f"  lift: {p['lift']}")
+        print(JUNG_CREDIT)
+        return 0
+    if args.expansion:
+        from .convergence import run_convergence
+        from .proprioception import proprioception_proposal
+        from .rebis import vestigator_proof_check as _vpc
+        from .terminal_board import TerminalBoard
+        from .vocare import VocareLifecycle
+        coord = RebisCoordinator(
+            ProofLog(args.log) if args.log else None)
+        voc = VocareLifecycle(coord)
+        voc.advoke("VESTIGATOR")
+        voc.advoke("JANVS")
+        grant = voc.invoke("REBIS")
+        resp = voc.evoke("the seats are called")
+        seal = voc.convoke(["VESTIGATOR", "JANVS", "REBIS"])
+        print(f"VOCARE lifecycle: advoked VESTIGATOR+JANVS, invoked "
+              f"REBIS on proof ({grant}), evoked measure "
+              f"{resp['measure'][:16]}... weight {resp['weight']}, "
+              f"convoked, seal {seal[:16]}...")
+        board = TerminalBoard(coord)
+        board.seat_terminal(
+            "EXPANSION-DEMO", "expansion demonstration seat",
+            lift="demonstration complete + fresh order")
+        try:
+            board.reopen("EXPANSION-DEMO", lift_met="demonstration "
+                         "complete")
+            print("  terminal board: reopened WITHOUT fresh order "
+                  "-- LAW BROKEN")
+        except RebisRefusal as exc:
+            print(f"  terminal board: reopen without fresh order "
+                  f"refused -- lift: {exc.lift}")
+        board.reopen("EXPANSION-DEMO",
+                     lift_met="demonstration complete",
+                     fresh_order="rebis --expansion (operator order)")
+        print(f"  terminal board: {board.board()['reopened']} "
+              f"reopened on lift + fresh order, proof-chained")
+        conv = run_convergence(
+            [{"AUDITVS": 0.40, "VISVS": 0.90},
+             {"AUDITVS": 0.55, "VISVS": 0.75},
+             {"AUDITVS": 0.64, "VISVS": 0.66},
+             {"AUDITVS": 0.65, "VISVS": 0.655}],
+            label="expansion-demo", coordinator=coord)
+        print(f"  convergence loop: {conv['standing']} in "
+              f"{conv['rounds_run']} rounds, final spread "
+              f"{conv['final']['spread']}, drift "
+              f"{conv['final']['drift']} (measured, never voted)")
+        p = proprioception_proposal()
+        print(f"  proprioception: {p['standing']} -- "
+              f"{p['recommendation']}")
+        verdict = _vpc(coord.proof_log.entries)
+        print(f"  proof: {len(coord.proof_log)} entries, "
+              f"VESTIGATOR holds={verdict.holds}")
+        print(JUNG_CREDIT)
+        return 0 if verdict.holds else 1
     coord = RebisCoordinator()
     print("REBIS SINVSYSV -- the 5 + 2 senses system; REBIS coordinates "
           "(both in one; assigns).")
@@ -648,6 +714,13 @@ def build_parser() -> argparse.ArgumentParser:
                      help="sim seed (reproducible readings)")
     prb.add_argument("--log", default=None, metavar="FILE",
                      help="proof log .jsonl to append the sim run to")
+    prb.add_argument("--expansion", action="store_true",
+                     help="REBIS expansion (2026-12-28): Vocare "
+                          "lifecycle + terminal board + convergence "
+                          "loop run in proof; proprioception proposal")
+    prb.add_argument("--proprioception", action="store_true",
+                     help="print the proprioception seat proposal "
+                          "(NOT-SEATED, founder pen)")
     pch = sub.add_parser("chorus",
                          help="CHORUS matrix run, optionally "
                               "REBIS-wired")

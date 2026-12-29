@@ -174,7 +174,14 @@ GENESIS = "REBIS-SINVSYSV-GENESIS"
 # sim_event seated 2026-12-25 with the sim harness (persona_v/sim.py):
 # readings and dispositions enter the same chain, legal only inside
 # an open run -- VESTIGATOR replays that legality below.
-ENTRY_KINDS = ("run_started", "run_ended", "reassignment", "sim_event")
+# Expansion kinds seated 2026-12-28 in synergy (tier CONSTRUCTED,
+# founder pen revises): vocare_event (the six verbs as run-lifecycle
+# surface, persona_v/vocare.py), terminal_board (lift-gated seats in
+# the same chain, persona_v/terminal_board.py), convergence_event
+# (measured convergence rounds, persona_v/convergence.py). One chain
+# carries the whole history; VESTIGATOR replays each kind's legality.
+ENTRY_KINDS = ("run_started", "run_ended", "reassignment", "sim_event",
+               "vocare_event", "terminal_board", "convergence_event")
 
 
 def _canonical(entry: dict) -> str:
@@ -270,9 +277,8 @@ class ProofLog:
             raise RebisRefusal(
                 reasoning=f"unknown proof entry kind {kind!r}",
                 proof=f"legal kinds are {ENTRY_KINDS}",
-                lift="log only run_started, run_ended, reassignment, or "
-                     "sim_event; a new kind is a charter amendment, "
-                     "the founder's pen")
+                lift="log only a seated kind in ENTRY_KINDS; a new "
+                     "kind is a charter amendment, the founder's pen")
         prev = self._entries[-1]["hash"] if self._entries else GENESIS
         entry = {
             "seq": len(self._entries),
@@ -666,6 +672,96 @@ def vestigator_proof_check(entries: Iterable[dict]) -> ProofVerdict:
                     f"seq {seq}: sim reading seat/perceived illegal "
                     f"({payload.get('seat_id')!r}, "
                     f"{payload.get('perceived')!r})")
+        elif kind == "vocare_event":
+            # MECHANISM (expansion 2026-12-28): verb must be one of
+            # the founder's six; EVOKE carries a 64-hex measure;
+            # CONVOKE carries a non-empty assembly. A forged verb or
+            # unmeasured evoke is caught on legality, not hashes.
+            verb = payload.get("verb")
+            if verb not in ("ADVOKE", "INVOKE", "REVOKE", "DEVOKE",
+                            "EVOKE", "CONVOKE"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: vocare verb {verb!r} is not one of "
+                    f"the founder's six (dictated 2026-12-28)")
+            elif verb == "EVOKE" and not (
+                    isinstance(payload.get("measure"), str)
+                    and len(payload["measure"]) == 64):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: EVOKE without a 64-hex measurable "
+                    f"response -- effect asserted, not measured")
+            elif verb == "CONVOKE" and not payload.get("assembly"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: CONVOKE with empty assembly -- "
+                    f"nothing witnessed, nothing sealed")
+            elif verb == "INVOKE" and not payload.get("proof_presented"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: INVOKE without proof presented -- "
+                    f"authority without proof is a claim")
+        elif kind == "terminal_board":
+            # MECHANISM: a seated terminal seat names its lift; a
+            # reopening names the lift met AND a fresh order. Either
+            # missing, the reopening is illegal however honest the
+            # hashes -- the board's whole law in one replay.
+            action = payload.get("action")
+            if action not in ("seated", "reopened", "closed", "held"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: terminal_board action {action!r} "
+                    f"is not seated/reopened/closed/held")
+            elif not payload.get("seat_id"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: terminal_board entry names no seat")
+            elif action == "seated" and not payload.get("lift"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: terminal seat {payload.get('seat_id')!r} "
+                    f"seated without a named lift -- a gate without "
+                    f"its lift is a claim")
+            elif action == "reopened" and not (
+                    payload.get("lift_met") and payload.get("fresh_order")):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: terminal seat {payload.get('seat_id')!r} "
+                    f"reopened without lift_met + fresh_order -- "
+                    f"reopening takes both, named")
+            elif action == "closed" and not payload.get("disposition"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: terminal seat closed without a "
+                    f"disposition -- marked, never vanished")
+        elif kind == "convergence_event":
+            # MECHANISM: rounds counted from 0, spread/mean on the
+            # seated [0, 1] scale, standing named. Convergence is
+            # measured, never voted: a standing outside the seated
+            # set is a verdict smuggled in as measurement.
+            spread, mean = payload.get("spread"), payload.get("mean")
+            if not isinstance(payload.get("round"), int) \
+                    or isinstance(payload.get("round"), bool) \
+                    or payload["round"] < 0:
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: convergence round "
+                    f"{payload.get('round')!r} is not an int >= 0")
+            elif not all(isinstance(v, (int, float))
+                         and not isinstance(v, bool)
+                         and 0.0 <= v <= 1.0 for v in (spread, mean)):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: convergence spread/mean off the "
+                    f"[0, 1] scale ({spread!r}, {mean!r})")
+            elif payload.get("standing") not in (
+                    "converged", "continuing", "diverging",
+                    "not_converged"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: convergence standing "
+                    f"{payload.get('standing')!r} is not a measured "
+                    f"standing")
         else:
             legal = False
             reasoning.append(f"seq {seq}: unknown entry kind {kind!r}")

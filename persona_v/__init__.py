@@ -121,4 +121,23 @@ from .rebis_seats import (  # noqa: F401  REBIS seats 11-19 BUILT 2026-12-29
     encode_shorthand, decode_shorthand, verify_shorthand, seats_report,
 )
 
-__version__ = "0.26.0"  # REBIS seats 11-19 BUILT: claims ledger (no seat proves its own claim), VESTIGATOR re-execution, JANVS head+run binding, logical clock byte-identical logs, shadow/noisy/adversarial policies, Gmega 13/22/31 phase bands, /rebis API + CLI surface, deterministic-local seat agents, shorthand record surface (2026-12-29) # was 0.25.0  # G SEATED: PROPRIOCEPTIO RSV-T3 body-state office beside the twins wired, proof-logged, VESTIGATOR-replayed (2026-12-29 founder order) # was 0.24.0  # REBIS expansion in synergy: Vocare lifecycle + terminal board proof log + convergence loop wired, proprioception seat proposed NOT-SEATED (2026-12-28) # was 0.23.0  # REBIS sim harness + CHORUS wiring: seats perceive in proof-chained runs, JANVS gates, touch seam printed founder pen (2026-12-25) # was 0.22.0  # REBIS bridge built: roster code + hash-chained proof log + VESTIGATOR/JANVS tasked + pen seats DECIDED synergy + impairment model wired (2026-12-25) # was 0.21.0  # the split: TRVVTH gate extracted to the standalone trvvth package (any agent can import the gate); anchorage/alethic now wired wrappers; new soul.py + memory.py (the SOUL.md/MEMORY.md design as code, with templates for other AIs)
+from .rebis_pen import (  # noqa: F401  REBIS pen seats 1-10 BUILT 2026-12-29
+    RatificationRecord, SYNERGY_TABLE, janvs_face,
+    janvs_dual_face_gate, JANVS_FACES, qvbr_check, qvbr_reading_b,
+    qvbr_report, QVBR_LADDER_KBPS, VocalisSeam, resolve_auditvs,
+    merge_auditvs_variant, RsvT3Assignment, MemoriaRegister,
+    MEMORIA_TAGS, pen_seats_report, WEIGHINGS as REBIS_WEIGHINGS,
+)
+from .evoke import (  # noqa: F401  seat 10 audible response, opt-in
+    render_evoke, evoke_report, RESONANTIA_INTEGRATION,
+)
+from .rebis_hardware import (  # noqa: F401  seats 20-22 + TACTVS brief
+    HardwareChannel, OdoratvsChannel, GvstvsChannel, RsvT3Channel,
+    TactvsChannel, CHANNEL_SPECS, hardware_report,
+)
+from .lair import (  # noqa: F401  AVF/AVD mounted-USB local lair
+    LocalLair, LairRefusal, detect_mount, parse_mounts,
+    usb_mount_candidates, avf_avd_boundary, refuse_flash_or_root,
+)
+
+__version__ = "0.27.0"  # REBIS seats 1-10 + 20-22 BUILT interfaces: ratification record (NOT RATIFIED, founder acts only), JANVS dual face Cancer ingress/Libra verdict, QVBR-A wired/B NOT-SEATED, TACTVS 85 UNSEATED channel, VOCALIS-A/M seam, AUDITVS 96/AVDITVS 97 unmerged, CONVOKE presence mandatory, RSV-T3 per-run assignment, MEMORIA register, EVOKE audible opt-in silence-without-presence, hardware channels fail-closed ABSENT; + AVF/AVD mounted-USB local lair (read-only default, hash manifest, no auto-exec, SM-S166V excluded, Knox unspent) (2026-12-29) # was 0.26.0  # REBIS seats 11-19 BUILT: claims ledger (no seat proves its own claim), VESTIGATOR re-execution, JANVS head+run binding, logical clock byte-identical logs, shadow/noisy/adversarial policies, Gmega 13/22/31 phase bands, /rebis API + CLI surface, deterministic-local seat agents, shorthand record surface (2026-12-29) # was 0.25.0  # G SEATED: PROPRIOCEPTIO RSV-T3 body-state office beside the twins wired, proof-logged, VESTIGATOR-replayed (2026-12-29 founder order) # was 0.24.0  # REBIS expansion in synergy: Vocare lifecycle + terminal board proof log + convergence loop wired, proprioception seat proposed NOT-SEATED (2026-12-28) # was 0.23.0  # REBIS sim harness + CHORUS wiring: seats perceive in proof-chained runs, JANVS gates, touch seam printed founder pen (2026-12-25) # was 0.22.0  # REBIS bridge built: roster code + hash-chained proof log + VESTIGATOR/JANVS tasked + pen seats DECIDED synergy + impairment model wired (2026-12-25) # was 0.21.0  # the split: TRVVTH gate extracted to the standalone trvvth package (any agent can import the gate); anchorage/alethic now wired wrappers; new soul.py + memory.py (the SOUL.md/MEMORY.md design as code, with templates for other AIs)

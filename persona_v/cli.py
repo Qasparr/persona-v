@@ -604,6 +604,103 @@ def cmd_rebis(args) -> int:
               f"VESTIGATOR holds={verdict.holds}")
         print(JUNG_CREDIT)
         return 0 if verdict.holds else 1
+    if args.lair:
+        # AVF/AVD local lair: detection is mount-table evidence;
+        # refusal prints reasoning/proof/lift entire, exit 1.
+        from .lair import LocalLair
+        try:
+            lair = LocalLair(args.lair)
+        except RebisRefusal as exc:
+            print(f"LAIR REFUSED: {exc.reasoning}")
+            print(f"  proof: {exc.proof}")
+            print(f"  lift: {exc.lift}")
+            return 1
+        manifest = lair.manifest()
+        print(f"LOCAL LAIR {manifest['lair_root']} on "
+              f"{manifest['mount']['source']} "
+              f"({manifest['mount']['fstype']}, read-only "
+              f"default, no auto-exec)")
+        for e in manifest["entries"]:
+            print(f"  {e['path']} sha256={str(e['sha256'])[:16]}... "
+                  f"bytes={e['bytes']} executable={e['executable']}")
+        print(f"  manifest digest "
+              f"{manifest['manifest_digest'][:16]}...; boundary: "
+              f"SM-S166V excluded, Knox unspent, vsock crossing "
+              f"named not opened")
+        print(JUNG_CREDIT)
+        return 0
+    if args.pen:
+        # Pen seats 1-10 + hardware 20-22 built 2026-12-29: one
+        # seeded chain exercises every interface; founder
+        # ratification NOT claimed, hardware ABSENT, EVOKE gated.
+        from .evoke import render_evoke
+        from .rebis import vestigator_proof_check as _vpc3
+        from .rebis_hardware import TactvsChannel, hardware_report
+        from .rebis_pen import (MemoriaRegister, RatificationRecord,
+                                RsvT3Assignment, VocalisSeam,
+                                janvs_face, pen_seats_report,
+                                qvbr_check, resolve_auditvs)
+        from .rebis_seats import seeded_coordinator
+        from .vocare import VocareLifecycle
+        coord = seeded_coordinator(93)
+        for row in pen_seats_report()["seats"]:
+            print(f"  seat {row['seat']}: {row['name']} "
+                  f"[{row['surface']}]")
+        rat = RatificationRecord(coord)
+        rat.record_table()
+        print(f"  ratification: {rat.standing}; founder "
+              f"ratification NOT CLAIMED")
+        print(f"  janvs faces: in={janvs_face('in')['sign']}/"
+              f"{janvs_face('in')['trump']}, out="
+              f"{janvs_face('out')['sign']}/"
+              f"{janvs_face('out')['trump']}")
+        print(f"  qvbr: {qvbr_check(128)['bitrate_kbps']} kbps "
+              f"Reading A wired; Reading B NOT-SEATED")
+        print(f"  tactvs: {TactvsChannel(coord).read()['standing']}"
+              f" (85, channel UNSEATED, literal touch honest)")
+        seam = VocalisSeam(coord)
+        heard = seam.hear("a voice at the threshold")
+        seam.rebis_bridge(heard["heard_id"])
+        print(f"  vocalis: VOCALIS-A heard, REBIS bridged to "
+              f"VOCALIS-M; direct echo refused by law")
+        print(f"  auditvs: charter 96 governs; AVDITVS "
+              f"{resolve_auditvs('AVDITVS')['weight']} flagged, "
+              f"merged={resolve_auditvs('AVDITVS')['merged']}")
+        voc = VocareLifecycle(coord)
+        voc.advoke("JANVS")
+        voc.invoke("REBIS")
+        voc.convoke(["JANVS", "REBIS"])
+        print(f"  convoke: presence={voc.presence} recorded "
+              f"mandatory (seat 7)")
+        silence = render_evoke("cli-probe", coordinator=coord)
+        sounded = render_evoke("cli-probe", opt_in=True,
+                               presence=voc.presence,
+                               coordinator=coord)
+        print(f"  evoke: no opt-in => {silence['verdict']} "
+              f"(silence); opt-in+presence => "
+              f"{sounded['verdict']} {sounded['duration_s']}s "
+              f"peak {sounded['peak']} (ear verdict NOT-SEATED)")
+        rsv = RsvT3Assignment(coord)
+        rsv.assign_next_run("Feminine")
+        rsv.start_run()
+        ended = rsv.end_run()
+        print(f"  rsv-t3: per-run assignment expired with run "
+              f"{ended['run_id']}; standing assignment None")
+        memoria = MemoriaRegister(coord)
+        memoria.write("RECORD", "pen seats demonstration run",
+                      source="cli rebis --pen")
+        memoria.record_absence("ODORATVS", "no sensor seated")
+        print(f"  memoria: {memoria.report()['counts']} "
+              f"(VESTIGATOR-owned, JANVS-gated)")
+        for ch in hardware_report()["channels"]:
+            print(f"  hardware seat {ch['seat']} {ch['channel']}: "
+                  f"{ch['standing_output']}, sensor claimed="
+                  f"{ch['sensor_claimed']}")
+        verdict = _vpc3(coord.proof_log.entries)
+        print(f"  proof: {len(coord.proof_log)} entries, "
+              f"VESTIGATOR holds={verdict.holds}")
+        print(JUNG_CREDIT)
+        return 0 if verdict.holds else 1
     coord = RebisCoordinator()
     print("REBIS SINVSYSV -- the 5 + 2 senses system; REBIS coordinates "
           "(both in one; assigns).")
@@ -793,6 +890,17 @@ def build_parser() -> argparse.ArgumentParser:
                           "claims ledger, re-execution, JANVS "
                           "binding, logical clock, policies, phase "
                           "bands, seat agents, shorthand record")
+    prb.add_argument("--pen", action="store_true",
+                     help="REBIS pen seats 1-10 + hardware 20-22 "
+                          "built (2026-12-29): ratification record "
+                          "NOT RATIFIED, JANVS dual face, QVBR, "
+                          "TACTVS UNSEATED, VOCALIS seam, AUDITVS "
+                          "alias law, CONVOKE presence, RSV-T3 "
+                          "per-run, MEMORIA, EVOKE, hardware ABSENT")
+    prb.add_argument("--lair", default=None, metavar="PATH",
+                     help="AVF/AVD mounted-USB local lair at PATH: "
+                          "detect mount, read-only, hash manifest, "
+                          "no auto-exec (SM-S166V excluded)")
     prb.add_argument("--proprioception", action="store_true",
                      help="print the proprioception office (G seated) "
                           "(NOT-SEATED, founder pen)")

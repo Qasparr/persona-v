@@ -43,6 +43,10 @@ installed console script are the same act, and the test suite
 directly, so the door itself needs no separate test -- its
 correctness is the identity of the two paths.
 """
+import sys
+
 from .cli import main
 
-main()
+# MECHANISM: the door returns the CLI's verdict as the process
+# exit code -- a refused gate exits nonzero, never silently 0.
+sys.exit(main())

@@ -71,6 +71,12 @@ JUNG_CREDIT = (
 
 CHARTER_REF = "REBIS-SINVSYSV-CHARTER.md (seated 2026-11-29)"
 
+# MECHANISM (seat 1, built 2026-12-29): the founder's name entire, as
+# the only actor a ratification/revise/strike record may name. The
+# desk records an act presented as his; it cannot authenticate him,
+# and every such record says so -- authentication is NOT-SEATED.
+FOUNDER = "Johnathan 'Qasparr' Monroe"
+
 # -- Assignments --------------------------------------------------------------
 # MECHANISM: the charter's own words are the only legal values for a seat.
 # REBIS itself is both-in-one and is never assignable (charter §III).
@@ -186,7 +192,17 @@ ENTRY_KINDS = ("run_started", "run_ended", "reassignment", "sim_event",
                # Seats 11-19 built 2026-12-29 (persona_v/rebis_seats.py):
                # claim_event (claims ledger, no seat proves its own
                # claim), janvs_verdict (verdict bound to head + run).
-               "claim_event", "janvs_verdict")
+               "claim_event", "janvs_verdict",
+               # Seats 1-10 + 20-22 built 2026-12-29
+               # (persona_v/rebis_pen.py, evoke.py,
+               # rebis_hardware.py): ratification record (founder
+               # ratification never claimed by the desk), MEMORIA
+               # temporal register, VOCALIS seam, RSV-T3 per-run
+               # assignment, EVOKE audible response, hardware
+               # channels fail-closed ABSENT.
+               "ratification_event", "memoria_event",
+               "vocalis_event", "rsvt3_assignment",
+               "evoke_event", "hardware_event")
 
 
 def _canonical(entry: dict) -> str:
@@ -357,7 +373,11 @@ DECIDED_PERSONALITY = {
     "RSV-4": ("I·F(S)", "Taurus/Hierophant V — gift: palate as doctrine; shadow: indulgence", 22),
     "RSV-5": ("E·F(N)", "Aquarius/Star XVII — gift: poured song; shadow: detachment", 31),
     "RSV-T1": ("E·T(S)", "Virgo/Hermit IX — gift: proof by lamp; shadow: isolation", 22),
-    "RSV-T2": ("I·T(N)", "Cancer/Chariot VII — gift: held threshold; shadow: enclosure (Libra/Adjustment alternative printed for founder pen)", 22),
+    # Seat 2 decided in synergy 2026-12-29: JANVS is two-faced by
+    # definition -- ingress face Cancer/Chariot VII (receives,
+    # carries in), verdict face Libra/Adjustment VIII (weighs,
+    # adjusts). Neither struck; founder tap may seat one primary.
+    "RSV-T2": ("I·T(N)", "dual face -- ingress Cancer/Chariot VII: held threshold, shadow enclosure; verdict Libra/Adjustment VIII: weighed passage, shadow indecision (seat 2, DECIDED synergy 2026-12-29, ratification not claimed)", 22),
 }
 
 
@@ -713,6 +733,22 @@ def vestigator_proof_check(entries: Iterable[dict]) -> ProofVerdict:
                 reasoning.append(
                     f"seq {seq}: CONVOKE with empty assembly -- "
                     f"nothing witnessed, nothing sealed")
+            elif verb == "CONVOKE" and payload.get("presence") not in (
+                    "PRESENT", "ABSENT", "UNKNOWN"):
+                # MECHANISM (seat 7, built 2026-12-29): the
+                # authority-presence record is mandatory. Absent
+                # field = UNKNOWN downstream and fails closed
+                # there (EVOKE refuses); in replay it fails here:
+                # a seal that does not state presence is illegal
+                # however honest its hashes. Pre-seat-7 entries
+                # stand marked by this finding, never rewritten.
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: CONVOKE without mandatory "
+                    f"authority-presence record (presence="
+                    f"{payload.get('presence')!r}) -- seat 7: "
+                    f"presence is recorded, PRESENT/ABSENT/UNKNOWN, "
+                    f"never omitted")
             elif verb == "INVOKE" and not payload.get("proof_presented"):
                 legal = False
                 reasoning.append(
@@ -892,6 +928,130 @@ def vestigator_proof_check(entries: Iterable[dict]) -> ProofVerdict:
                     f"seq {seq}: janvs_verdict bound run "
                     f"{payload.get('bound_run_id')!r} is not a run "
                     f"of record before it")
+        elif kind == "ratification_event":
+            # MECHANISM (seat 1): the desk records the synergy
+            # table NOT RATIFIED; ratify/revise/strike name the
+            # founder entire or they are forged, however honest
+            # the hashes. Ratification is never desk-claimed.
+            action = payload.get("action")
+            if action not in ("recorded", "ratified", "revised",
+                              "struck"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: ratification action {action!r} is "
+                    f"not recorded/ratified/revised/struck")
+            elif action == "recorded" and (
+                    payload.get("ratification_claimed") is not False
+                    or payload.get("tier") != "CONSTRUCTED"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: synergy table recorded claiming "
+                    f"ratification or off-tier -- seat 1: DECIDED-"
+                    f"IN-SYNERGY, tier CONSTRUCTED, NOT RATIFIED")
+            elif action in ("ratified", "revised", "struck") and \
+                    payload.get("actor") != FOUNDER:
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: {action} by "
+                    f"{payload.get('actor')!r} -- ratification is "
+                    f"the founder's verdict seat, no other actor")
+        elif kind == "memoria_event":
+            # MECHANISM (seat 9): VESTIGATOR-owned, JANVS-gated,
+            # exactly one temporal tag. An untagged or ungated
+            # write, or an INFERENCE dressed as RECORD by retag,
+            # is illegal in replay as at the desk.
+            if payload.get("tag") not in ("PERCEPTION", "RECORD",
+                                          "INFERENCE") \
+                    or payload.get("owner") != "VESTIGATOR" \
+                    or payload.get("janvs_admitted") is not True \
+                    or not payload.get("text"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: memoria write tag/owner/gate "
+                    f"illegal ({payload.get('tag')!r}, "
+                    f"{payload.get('owner')!r}, janvs_admitted="
+                    f"{payload.get('janvs_admitted')!r}) -- seat 9: "
+                    f"PERCEPTION/RECORD/INFERENCE, VESTIGATOR-owned, "
+                    f"JANVS-gated, untagged refused")
+        elif kind == "vocalis_event":
+            # MECHANISM (seat 5): VOCALIS-A (afferent) and
+            # VOCALIS-M (motor) separately named, bridged only
+            # through REBIS. A direct A->M coupling entry is the
+            # aphonia lesson unlearned; illegal in replay.
+            if payload.get("side") not in ("VOCALIS-A", "VOCALIS-M",
+                                           "REBIS-BRIDGE") \
+                    or payload.get("direct_coupling") is not False:
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: vocalis side/coupling illegal "
+                    f"({payload.get('side')!r}, direct_coupling="
+                    f"{payload.get('direct_coupling')!r}) -- seat 5: "
+                    f"seam separately named, REBIS bridges, never "
+                    f"direct")
+        elif kind == "rsvt3_assignment":
+            # MECHANISM (seat 8): per-run assignment only, made
+            # between runs, expires with the run. A standing
+            # assignment claim is illegal; the office stands
+            # unassigned between runs.
+            action = payload.get("action")
+            if action not in ("assigned", "activated", "expired") \
+                    or payload.get("standing_claimed") is not False \
+                    or (action in ("assigned", "activated") and
+                        payload.get("gender")
+                        not in ASSIGNABLE_GENDERS):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: rsvt3 assignment illegal "
+                    f"({action!r}, gender={payload.get('gender')!r}, "
+                    f"standing_claimed="
+                    f"{payload.get('standing_claimed')!r}) -- seat 8: "
+                    f"per-run, between runs only, expires with run")
+        elif kind == "evoke_event":
+            # MECHANISM (seat 10): sounded only on opt-in +
+            # PRESENT authority-presence (seat 7), measured by
+            # 64-hex digest; refusal carries its reason. A
+            # sounded entry without either gate is forged.
+            verdict = payload.get("verdict")
+            if verdict == "SOUNDED" and not (
+                    payload.get("opt_in") is True
+                    and payload.get("presence") == "PRESENT"
+                    and isinstance(payload.get("measure"), str)
+                    and len(payload["measure"]) == 64):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: EVOKE SOUNDED without opt-in + "
+                    f"PRESENT presence + measure -- seat 10 fails "
+                    f"closed to silence")
+            elif verdict == "REFUSED" and not payload.get("reason"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: EVOKE REFUSED without reason -- a "
+                    f"refusal carries reasoning/proof/lift")
+            elif verdict not in ("SOUNDED", "REFUSED"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: evoke verdict {verdict!r} is not "
+                    f"SOUNDED/REFUSED")
+        elif kind == "hardware_event":
+            # MECHANISM (seats 20-22 + TACTVS seat 4): no sensor
+            # is seated or claimed; standing is ABSENT, quality
+            # named, calibration named where a reading was
+            # presented. A hardware entry claiming a sensed
+            # reading is illegal however honest its hashes.
+            if payload.get("channel") not in (
+                    "ODORATVS", "GVSTVS", "RSV-T3", "TACTVS") \
+                    or payload.get("standing") != "ABSENT" \
+                    or payload.get("sensor_claimed") is not False \
+                    or payload.get("quality") not in (
+                        "OK", "STALE", "UNCALIBRATED", "ABSENT"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: hardware channel/standing/quality "
+                    f"illegal ({payload.get('channel')!r}, "
+                    f"{payload.get('standing')!r}, "
+                    f"{payload.get('quality')!r}, sensor_claimed="
+                    f"{payload.get('sensor_claimed')!r}) -- seats "
+                    f"20-22: fail-closed ABSENT, no sensor claimed")
         else:
             legal = False
             reasoning.append(f"seq {seq}: unknown entry kind {kind!r}")

@@ -939,6 +939,118 @@ def rebis_phase(seat_name: str, tick: int = 0, intensity: float = 0.9):
         [_Stimulus(seat_name, intensity, "api-probe", tick=tick)]))
 
 
+# ----------------------------------------------------------------------
+# REBIS pen seats 1-10 + hardware 20-22 + lair (built 2026-12-29)
+# MECHANISM: interfaces over the same seeded coordinator; founder
+# ratification NOT claimed, hardware ABSENT, EVOKE silence without
+# opt-in + presence. Jung credited — Psychological Types 1921 —
+# Personality lettering system used with attestation, not theft.
+# REBIS SINVSYSV builds upon Jung + SINVSYSV.
+# ----------------------------------------------------------------------
+
+from .evoke import evoke_report as _evoke_report
+from .evoke import render_evoke as _render_evoke
+from .lair import avf_avd_boundary as _lair_boundary
+from .rebis_hardware import hardware_report as _hardware_report
+from .rebis_pen import (MemoriaRegister as _MemoriaRegister)
+from .rebis_pen import (RatificationRecord as _RatificationRecord)
+from .rebis_pen import (janvs_face as _janvs_face)
+from .rebis_pen import (pen_seats_report as _pen_seats_report)
+from .rebis_pen import (qvbr_check as _qvbr_check)
+from .rebis_pen import (qvbr_report as _qvbr_report)
+from .rebis_pen import (resolve_auditvs as _resolve_auditvs)
+
+_rebis_ratification = _RatificationRecord(_rebis_coord)
+_rebis_memoria = _MemoriaRegister(_rebis_coord)
+
+
+class RebisMemoriaIn(BaseModel):
+    tag: Optional[str] = None
+    text: str
+    source: str = ""
+
+
+class RebisEvokeIn(BaseModel):
+    event: str = ""
+    opt_in: bool = False
+    presence: Optional[str] = None
+
+
+@app.get("/rebis/pen")
+def rebis_pen():
+    """Pen seats 1-10 board: built interfaces, ratification not claimed."""
+    return _pen_seats_report()
+
+
+@app.get("/rebis/ratification")
+def rebis_ratification():
+    """Seat 1: synergy table standing; founder ratification not claimed."""
+    return _rebis_ratification.report()
+
+
+@app.get("/rebis/janvs/face/{direction}")
+def rebis_janvs_face(direction: str):
+    """Seat 2: ingress Cancer/Chariot, verdict Libra/Adjustment."""
+    return _rebis_guard(lambda: _janvs_face(direction))
+
+
+@app.get("/rebis/qvbr")
+def rebis_qvbr(bitrate_kbps: Optional[int] = None):
+    """Seat 3: Reading A ladder check; Reading B NOT-SEATED."""
+    if bitrate_kbps is None:
+        return _qvbr_report()
+    return _rebis_guard(lambda: _qvbr_check(bitrate_kbps))
+
+
+@app.get("/rebis/auditvs/{name}")
+def rebis_auditvs(name: str):
+    """Seat 6: AUDITVS 96 charter / AVDITVS 97 variant, never merged."""
+    return _rebis_guard(lambda: _resolve_auditvs(name))
+
+
+@app.get("/rebis/memoria")
+def rebis_memoria_list(tag: Optional[str] = None):
+    """Seat 9: MEMORIA register, VESTIGATOR-owned, JANVS-gated."""
+    return _rebis_guard(lambda: {
+        **_rebis_memoria.report(),
+        "entries": _rebis_memoria.entries(tag)})
+
+
+@app.post("/rebis/memoria", status_code=201)
+def rebis_memoria_write(body: RebisMemoriaIn):
+    return _rebis_guard(lambda: _rebis_memoria.write(
+        body.tag, body.text, body.source))
+
+
+@app.post("/rebis/evoke")
+def rebis_evoke(body: RebisEvokeIn):
+    """Seat 10: motif measure, or silence + refusal. Bytes stay home."""
+    record = _render_evoke(body.event, opt_in=body.opt_in,
+                           presence=body.presence,
+                           coordinator=_rebis_coord)
+    return {k: v for k, v in record.items()
+            if k not in ("wav_bytes", "midi_bytes")} | {
+        "wav_bytes_len": len(record["wav_bytes"]),
+        "midi_bytes_len": len(record["midi_bytes"])}
+
+
+@app.get("/rebis/evoke")
+def rebis_evoke_report():
+    return _evoke_report()
+
+
+@app.get("/rebis/hardware")
+def rebis_hardware():
+    """Seats 20-22 + TACTVS: spec-only, fail-closed ABSENT."""
+    return _hardware_report()
+
+
+@app.get("/rebis/lair/boundary")
+def rebis_lair_boundary():
+    """AVF/AVD chamber boundary: SM-S166V excluded, Knox unspent."""
+    return _lair_boundary()
+
+
 def serve(argv: list[str] | None = None) -> int:
     """Console entry point: ``persona-v-serve [--host H] [--port P]``.
 

@@ -106,6 +106,9 @@ class VocareLifecycle:
         self.sealed: Optional[str] = None
         self.revoked = False
         self.run_id: Optional[str] = None
+        # Seat 7 (built 2026-12-29): authority-presence of record
+        # for the convocation; None until CONVOKE states it.
+        self.presence: Optional[str] = None
 
     # -- gates -----------------------------------------------------------------
     def _guard(self, verb: str) -> None:
@@ -321,15 +324,22 @@ class VocareLifecycle:
                 "responses": len(self.responses),
                 "jung_credit": JUNG_CREDIT}
 
-    def convoke(self, assembly) -> str:
+    def convoke(self, assembly, presence=None) -> str:
         """CONVOKE(assembly) = call together to witness and seal.
 
         Assembly must include every advoked witness -- no witness
-        sealed outside. Whether the authority must also stand in
-        the assembly is a standing pen seat (vocare MAGVS §VII);
-        synergy default: witnesses suffice, authority presence is
-        recorded either way, never silently required. Seal is the
-        proof head after JANVS-out; terminal thereafter.
+        sealed outside. Seat 7 (DECIDED synergy 2026-12-29, built
+        same day): the authority-presence record is MANDATORY --
+        every CONVOKE entry carries presence PRESENT / ABSENT /
+        UNKNOWN. Presence is recorded, not required affirmative:
+        authority standing in the assembly records PRESENT; an
+        explicit presence statement records as stated; unstated
+        and not in the assembly records UNKNOWN, which fails
+        closed downstream (EVOKE audible response refuses on
+        anything but PRESENT, persona_v/evoke.py). A statement
+        contradicting the assembly refuses -- the record does not
+        lie in either direction. Seal is the proof head after
+        JANVS-out; terminal thereafter.
         """
         self._guard("CONVOKE")
         if self.authority is None:
@@ -358,12 +368,56 @@ class VocareLifecycle:
                 reasoning="empty assembly witnesses nothing",
                 proof="CONVOKE seals an assembly, not a vacancy",
                 lift="name the assembly")
+        # Seat 7 mechanism: resolve the mandatory presence record.
+        # MECHANISM: explicit statement normalized; assembly
+        # membership is evidence; contradiction refuses fail-closed.
+        stated = {True: "PRESENT", False: "ABSENT"}.get(
+            presence, str(presence).upper() if presence is not None
+            else None)
+        if stated is not None and stated not in (
+                "PRESENT", "ABSENT", "UNKNOWN"):
+            raise VocareRefusal(
+                reasoning=f"presence {presence!r} is not a seated "
+                          f"presence value",
+                proof="seat 7 record values are PRESENT / ABSENT / "
+                      "UNKNOWN (DECISION-REGISTER-SLICE-B, seat 7)",
+                lift="state presence True/False, or PRESENT / "
+                     "ABSENT / UNKNOWN, or leave unstated for "
+                     "UNKNOWN")
+        in_assembly = self.authority in normalized
+        if stated == "PRESENT" and not in_assembly:
+            raise VocareRefusal(
+                reasoning="presence stated PRESENT but the "
+                          f"authority {self.authority!r} does not "
+                          f"stand in the assembly {normalized}",
+                proof="seat 7: the presence record is evidence, "
+                      "not assertion; assembly membership is the "
+                      "evidence of record",
+                lift="call the authority into the assembly, or "
+                     "record ABSENT / UNKNOWN honestly")
+        if stated == "ABSENT" and in_assembly:
+            raise VocareRefusal(
+                reasoning="presence stated ABSENT but the "
+                          f"authority {self.authority!r} stands in "
+                          f"the assembly {normalized}",
+                proof="seat 7: the record does not lie in either "
+                      "direction",
+                lift="record PRESENT, or convoke without the "
+                     "authority in the assembly")
+        resolved_presence = stated or (
+            "PRESENT" if in_assembly else "UNKNOWN")
+        self.presence = resolved_presence
         self._log("CONVOKE", {
             "assembly": normalized,
-            "authority_present": self.authority in normalized,
-            "authority_presence_standing": "pen seat: recorded, "
-                                           "not required (synergy "
-                                           "default 2026-12-28)"})
+            "presence": resolved_presence,
+            "authority": self.authority,
+            "authority_present": resolved_presence == "PRESENT",
+            "authority_presence_standing": "seat 7 DECIDED synergy "
+                                           "2026-12-29: record "
+                                           "mandatory, affirmative "
+                                           "not required; UNKNOWN "
+                                           "fails closed downstream "
+                                           "(EVOKE refuses)"})
         if self.coordinator.active_run is not None:
             self.coordinator.end_run()
         verdict = vestigator_proof_check(
@@ -382,7 +436,8 @@ class VocareLifecycle:
             "devoked": list(self.devoked), "authority": self.authority,
             "grant": self.grant, "run_id": self.run_id,
             "responses": [dict(r) for r in self.responses],
-            "sealed": self.sealed, "tabvla": dict(TABVLA),
+            "sealed": self.sealed, "presence": self.presence,
+            "tabvla": dict(TABVLA),
             "founder_verbatim": FOUNDER_VERBATIM,
             "jung_credit": JUNG_CREDIT,
         }

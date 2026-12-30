@@ -202,7 +202,12 @@ ENTRY_KINDS = ("run_started", "run_ended", "reassignment", "sim_event",
                # channels fail-closed ABSENT.
                "ratification_event", "memoria_event",
                "vocalis_event", "rsvt3_assignment",
-               "evoke_event", "hardware_event")
+               "evoke_event", "hardware_event",
+               # MORPHEVS seated RSV-T4 2026-12-30 founder order
+               # (persona_v/morphevs.py): dream as INFERENCE,
+               # loot under JVECES judges, corroboration a new
+               # RECORD citing the inference, never a re-tag.
+               "dream_event")
 
 
 def _canonical(entry: dict) -> str:
@@ -1052,6 +1057,56 @@ def vestigator_proof_check(entries: Iterable[dict]) -> ProofVerdict:
                     f"{payload.get('quality')!r}, sensor_claimed="
                     f"{payload.get('sensor_claimed')!r}) -- seats "
                     f"20-22: fail-closed ABSENT, no sensor claimed")
+        elif kind == "dream_event":
+            # MECHANISM (RSV-T4 seated 2026-12-30): MORPHEVS is
+            # the dream office beside the twins and G. A dream
+            # stands INFERENCE only; loot needs JVECES judges
+            # including a twin; corroboration cites the dream
+            # as inference and never re-tags it. A dream dressed
+            # as RECORD, or loot unjudged, is illegal however
+            # honest its hashes.
+            action = payload.get("action")
+            judges = payload.get("judges") or []
+            if payload.get("seat_id") != "RSV-T4":
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: dream_event seat "
+                    f"{payload.get('seat_id')!r} is not RSV-T4 -- "
+                    f"the dream office beside the twins and G")
+            elif action == "dream" and (
+                    payload.get("tag") != "INFERENCE"
+                    or not payload.get("report")
+                    or not payload.get("memoria_id")):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: dream tag/report/memoria illegal "
+                    f"({payload.get('tag')!r}) -- RSV-T4: dream "
+                    f"enters INFERENCE only, MEMORIA-seated")
+            elif action == "loot" and (
+                    not payload.get("treasure")
+                    or not any(j in ("VESTIGATOR", "JANVS")
+                               for j in judges)):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: loot without treasure or twin "
+                    f"judge ({judges!r}) -- JVECES gate: judges "
+                    f"beside the dream, never the dream alone")
+            elif action == "corroborated" and (
+                    payload.get("dream_tag") != "INFERENCE"
+                    or payload.get("retagged") is not False
+                    or not payload.get("record_memoria_id")
+                    or not any(j in ("VESTIGATOR", "JANVS")
+                               for j in judges)):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: corroboration illegal -- the "
+                    f"dream stays INFERENCE, retagged False, "
+                    f"waking RECORD cited entire, twin judged")
+            elif action not in ("dream", "loot", "corroborated"):
+                legal = False
+                reasoning.append(
+                    f"seq {seq}: dream action {action!r} is not "
+                    f"dream/loot/corroborated")
         else:
             legal = False
             reasoning.append(f"seq {seq}: unknown entry kind {kind!r}")

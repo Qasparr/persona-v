@@ -316,7 +316,7 @@ def test_proprioception_g_seated():
 # -- wiring -----------------------------------------------------------------------
 
 def test_expansion_wiring():
-    assert __version__ == "0.28.0"
+    assert __version__ == "0.29.0"
     for kind in ("vocare_event", "terminal_board",
                  "convergence_event", "body_state"):
         assert kind in ENTRY_KINDS

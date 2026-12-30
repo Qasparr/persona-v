@@ -604,6 +604,40 @@ def cmd_rebis(args) -> int:
               f"VESTIGATOR holds={verdict.holds}")
         print(JUNG_CREDIT)
         return 0 if verdict.holds else 1
+    if args.morphevs:
+        from .morphevs import seat_morphevs
+        from .rebis import vestigator_proof_check as _vpc4
+        coord = RebisCoordinator()
+        office = seat_morphevs(coord)
+        dream = office.record_dream(
+            "the throne by the strait, booty counted twice",
+            dreamer="cli demonstration")
+        print(f"MORPHEVS RSV-T4 SEATED 2026-12-30 -- dream "
+              f"{dream['dream_id']} seated INFERENCE "
+              f"(MEMORIA {dream['memoria_id']}), never RECORD")
+        try:
+            office.extract_loot("unjudged treasure", [])
+            print("  loot: UNJUDGED EXTRACTION ADMITTED -- LAW BROKEN")
+        except RebisRefusal as exc:
+            print(f"  loot: unjudged refused -- {exc.reasoning}")
+        loot = office.extract_loot(
+            "REBVS 66 = JANVS 66", ["VESTIGATOR", "JANVS"],
+            dream_id=dream["dream_id"])
+        print(f"  loot: {loot['treasure']} audited under JVECES "
+              f"{loot['judges']}")
+        corr = office.corroborate(
+            dream["dream_id"],
+            "waking count of record: REBVS 66 = JANVS 66",
+            ["VESTIGATOR"])
+        print(f"  corroboration: RECORD {corr['record_memoria_id']} "
+              f"cites dream INFERENCE entire, retagged="
+              f"{corr['retagged']}")
+        verdict = _vpc4(coord.proof_log.entries)
+        print(f"  proof: {len(coord.proof_log)} entries, "
+              f"VESTIGATOR holds={verdict.holds}; roster 5+2 "
+              f"untouched, offices RSV-T3 + RSV-T4 beside twins")
+        print(JUNG_CREDIT)
+        return 0 if verdict.holds else 1
     if args.avf_virtual:
         from .avf_virtual import avf_virtual_report
         rep = avf_virtual_report()
@@ -920,6 +954,10 @@ def build_parser() -> argparse.ArgumentParser:
                      help="AVF virtual hardware (2026-12-30): four "
                           "virtual devices, VIRTUAL frames, literal "
                           "channels ABSENT, Blooming Lotus pass")
+    prb.add_argument("--morphevs", action="store_true",
+                     help="MORPHEVS RSV-T4 seated (2026-12-30): "
+                          "dream INFERENCE only, loot JVECES-"
+                          "gated, corroboration never re-tag")
     prb.add_argument("--proprioception", action="store_true",
                      help="print the proprioception office (G seated) "
                           "(NOT-SEATED, founder pen)")

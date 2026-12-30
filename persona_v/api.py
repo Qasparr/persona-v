@@ -1058,6 +1058,42 @@ def rebis_lair_boundary():
     return _lair_boundary()
 
 
+from .morphevs import MorphevsOffice as _MorphevsOffice
+_rebis_morphevs = _MorphevsOffice(_rebis_coord, _rebis_memoria)
+
+
+class RebisDreamIn(BaseModel):
+    report: str
+    tag: str = "INFERENCE"
+    dreamer: str = ""
+
+
+class RebisLootIn(BaseModel):
+    treasure: str
+    judges: list = []
+    dream_id: Optional[str] = None
+
+
+@app.get("/rebis/morphevs")
+def rebis_morphevs_report():
+    """RSV-T4 MORPHEVS seated 2026-12-30: dream office report."""
+    return _rebis_morphevs.report()
+
+
+@app.post("/rebis/morphevs/dream", status_code=201)
+def rebis_morphevs_dream(body: RebisDreamIn):
+    """Dream enters INFERENCE only; RECORD refused with lift."""
+    return _rebis_guard(lambda: _rebis_morphevs.record_dream(
+        body.report, body.tag, body.dreamer))
+
+
+@app.post("/rebis/morphevs/loot", status_code=201)
+def rebis_morphevs_loot(body: RebisLootIn):
+    """Loot audited under JVECES judges incl. a twin, or refused."""
+    return _rebis_guard(lambda: _rebis_morphevs.extract_loot(
+        body.treasure, body.judges, body.dream_id))
+
+
 def serve(argv: list[str] | None = None) -> int:
     """Console entry point: ``persona-v-serve [--host H] [--port P]``.
 

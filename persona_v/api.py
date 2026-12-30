@@ -950,6 +950,7 @@ def rebis_phase(seat_name: str, tick: int = 0, intensity: float = 0.9):
 
 from .evoke import evoke_report as _evoke_report
 from .evoke import render_evoke as _render_evoke
+from .avf_virtual import avf_virtual_report as _avf_virtual_report
 from .lair import avf_avd_boundary as _lair_boundary
 from .rebis_hardware import hardware_report as _hardware_report
 from .rebis_pen import (MemoriaRegister as _MemoriaRegister)
@@ -1043,6 +1044,12 @@ def rebis_evoke_report():
 def rebis_hardware():
     """Seats 20-22 + TACTVS: spec-only, fail-closed ABSENT."""
     return _hardware_report()
+
+
+@app.get("/rebis/avf-virtual")
+def rebis_avf_virtual():
+    """AVF virtual hardware: VIRTUAL frames, literal ABSENT, chamber honest."""
+    return _avf_virtual_report()
 
 
 @app.get("/rebis/lair/boundary")

@@ -604,6 +604,21 @@ def cmd_rebis(args) -> int:
               f"VESTIGATOR holds={verdict.holds}")
         print(JUNG_CREDIT)
         return 0 if verdict.holds else 1
+    if args.avf_virtual:
+        from .avf_virtual import avf_virtual_report
+        rep = avf_virtual_report()
+        print(f"AVF VIRTUAL HARDWARE velocity "
+              f"{rep['first_pass']['velocity']}->"
+              f"{rep['second_pass_velocity']} (Blooming Lotus)")
+        for name, dev in rep["bus"]["devices"].items():
+            print(f"  {name} seat {dev['seat']} vsock "
+                  f"{dev['vsock_port']}: VIRTUAL frames="
+                  f"{dev['frames']} chain_ok={dev['chain']['ok']}")
+        print(f"  host: {rep['first_pass']['host']['applicability']}")
+        print("  literal channels stand ABSENT; transduction "
+              "NOT seated; SM-S166V excluded, Knox unspent")
+        print(JUNG_CREDIT)
+        return 0
     if args.lair:
         # AVF/AVD local lair: detection is mount-table evidence;
         # refusal prints reasoning/proof/lift entire, exit 1.
@@ -901,6 +916,10 @@ def build_parser() -> argparse.ArgumentParser:
                      help="AVF/AVD mounted-USB local lair at PATH: "
                           "detect mount, read-only, hash manifest, "
                           "no auto-exec (SM-S166V excluded)")
+    prb.add_argument("--avf-virtual", action="store_true",
+                     help="AVF virtual hardware (2026-12-30): four "
+                          "virtual devices, VIRTUAL frames, literal "
+                          "channels ABSENT, Blooming Lotus pass")
     prb.add_argument("--proprioception", action="store_true",
                      help="print the proprioception office (G seated) "
                           "(NOT-SEATED, founder pen)")

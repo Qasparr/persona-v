@@ -382,7 +382,7 @@ def test_api_rebis_surface():
 
 
 def test_seats_wiring_and_version():
-    assert __version__ == "0.27.0"
+    assert __version__ == "0.28.0"
     for kind in ("claim_event", "janvs_verdict"):
         assert kind in ENTRY_KINDS
     report = seats_report()

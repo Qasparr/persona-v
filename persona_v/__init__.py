@@ -147,7 +147,9 @@ from .avf_virtual import (  # noqa: F401  AVF virtual hardware 2026-12-30
 
 from .axon_avf import (  # noqa: F401  AXON AVF VM concept 2026-12-30
     AXON_DEVICE, AVF_DEFINITION_MAPPING, AxonGuest, AxonVmConcept,
-    axon_avf_definition, axon_avf_report,
+    axon_avf_definition, axon_avf_report, FIRMWARE_IMAGE,
+    DEVICE_HARDWARE, AxonDeviceSimulation,
+    firmware_simulation_report,
 )
 from .morphevs import (  # noqa: F401  MORPHEVS RSV-T4 SEATED 2026-12-30
     MorphevsOffice, seat_morphevs, morphevs_report,

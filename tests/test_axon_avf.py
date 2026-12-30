@@ -129,3 +129,24 @@ def test_report_end_to_end():
     assert rep["rollback_without_consent"]["refused"]
     assert rep["rollback_dry_run"]["executed"] is False
     assert rep["status"]["chain"]["ok"]
+
+
+def test_firmware_device_simulation():
+    from persona_v.axon_avf import (AxonDeviceSimulation,
+                                    firmware_simulation_report)
+    rep = firmware_simulation_report()
+    assert rep["weighings"]["FIRMWARE"] == 93
+    assert rep["weighings"]["FIRMWARE"] == rep["weighings"]["VIRTIO"]
+    assert rep["weighings"]["DRIVER"] == rep["weighings"]["CONCEPT"]
+    assert rep["impulse_seats_carry"]["seat"] == 1
+    assert rep["scan_syndrome"]["payload"] is None
+    assert "THRESHOLD_CROSSED" in rep["irq"]["irq_latched"]
+    assert "GENERATION_SEALED" in rep["irq"]["irq_latched"]
+    assert rep["rollback_dry_run"]["executed"] is False
+    sim = AxonDeviceSimulation()
+    with pytest.raises(RebisRefusal) as exc:
+        sim.write("DMA", 1)  # no payload path, by construction
+    assert exc.value.lift
+    with pytest.raises(RebisRefusal):
+        sim.write("NOPE", 1)
+    assert sim.read("IRQ_STATUS")["irq_latched"] == []

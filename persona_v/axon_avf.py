@@ -546,9 +546,147 @@ def axon_avf_report() -> dict:
         "rollback_dry_run": carry["result"],
         "status": status["result"],
         "shutdown": shutdown["result"],
+        "firmware_simulation": firmware_simulation_report(),
         "weighings": WEIGHINGS,
         "standing": "VM working concept RUNS chamber-side; "
                     "physical cell + real mount + pVM "
                     "execution NOT seated, lifts named",
         "jung_credit": JUNG_CREDIT,
     }
+
+
+# -- Firmware + device hardware concept, simulated -------------------------
+# MECHANISM: the guest payload seated as a firmware image concept --
+# boot ROM stages, a virtio-axon device register map simulated in
+# code (MMIO seats named, vsock carries the frames chamber-side),
+# IRQ seats declared, DMA refused by construction (syndrome-only
+# return leg; no payload path exists to DMA over). Simulation is
+# the honest seat: registers behave, silicon is not claimed.
+# Weighings: FIRMWARE 93 = VIRTIO 93 -- the firmware road weighs
+# the Will's number with the guest device road. DRIVER 76 =
+# CONCEPT 76 = MAPPING 76. KERNEL 65 = CARRY 65 = METHOD 65.
+# HARDWARE 78 = ARPEGGIO 78. REGISTER 101. SIMULATION 133.
+FIRMWARE_IMAGE = {
+    "name": "axon-avf-guest.firmware",
+    "format": "custom AVF payload seat (Microdroid-class guest; "
+              "image built on ARM64 host / test unit)",
+    "boot_stages": ["ROM: definition hash attested",
+                    "STAGE1: director centre seat, generations "
+                    "empty, chain genesis",
+                    "STAGE2: vsock 9354 listener, ops seated",
+                    "RUN: framed ops, hash-chained frames"],
+    "standing": "firmware concept SIMULATED chamber-side; "
+                "image build + pVM boot NOT claimed here",
+    "lift": "ARM64 AVF host / unlocked test unit + payload "
+            "signing seat (founder pen)",
+}
+
+DEVICE_HARDWARE = {
+    "device": "virtio-axon-tristate (concept device)",
+    "transport": "virtio-mmio register seat + vsock frame seat",
+    "registers": {
+        "0x00 STATUS": "seat -1/0/+1 + chain_ok + generations",
+        "0x08 IMPULSE": "write MOMENTVM impulse (paid in)",
+        "0x10 DRIVE": "write sustained drive",
+        "0x18 SNAPSHOT": "write 1 = COOL generation seal",
+        "0x20 SCAN": "read syndrome head hash (payload: none)",
+        "0x28 CARRY": "write generation + consent bit; "
+                      "dry-run attestation readback",
+        "0x30 IRQ_STATUS": "threshold / backflow / chain-break "
+                           "interrupt seats, declared",
+    },
+    "irq": ["THRESHOLD_CROSSED", "BACKFLOW_SIGN",
+            "CHAIN_BREAK", "GENERATION_SEALED"],
+    "dma": "REFUSED by construction -- no payload path exists; "
+           "syndrome-only return leg (SCAN law entire)",
+    "standing": "device hardware concept SIMULATED; no silicon, "
+                "no MMIO bus, no interrupt controller claimed",
+}
+
+
+class AxonDeviceSimulation:
+    """Register-level simulation of the virtio-axon device.
+
+    MECHANISM: writes drive the same guest director/generations
+    the framed ops drive -- one operator, two faces (register
+    seat and vsock seat). IRQ seats latch on threshold crossing
+    and generation seal; reading IRQ_STATUS clears the latch.
+    """
+
+    def __init__(self):
+        self.guest = AxonGuest()
+        self.guest.handle("BOOT")
+        self.irq_latched: list[str] = []
+        self.boot_log = list(FIRMWARE_IMAGE["boot_stages"])
+
+    def write(self, register: str, value) -> dict:
+        if register == "IMPULSE":
+            before = seat_of(self.guest.director.x)
+            out = self.guest.handle("IMPULSE",
+                                    impulse=float(value))["result"]
+            if out["seat"] != before:
+                self.irq_latched.append("THRESHOLD_CROSSED")
+            if out["backflow_sign_flips"]:
+                self.irq_latched.append("BACKFLOW_SIGN")
+            return out
+        if register == "DRIVE":
+            return self.guest.handle(
+                "DRIVE", drive=float(value))["result"]
+        if register == "SNAPSHOT":
+            out = self.guest.handle("SNAPSHOT")["result"]
+            self.irq_latched.append("GENERATION_SEALED")
+            return out
+        if register == "CARRY":
+            gen, consent = value
+            return self.guest.handle(
+                "CARRY_ROLLBACK", generation=int(gen),
+                consent=bool(consent))["result"]
+        if register == "DMA":
+            _refuse("DMA refused on the AXON device",
+                    "no payload path exists by construction; "
+                    "SCAN returns syndrome, never payload",
+                    "use SCAN syndrome seat; payload DMA is "
+                    "never seated on this device")
+        _refuse(f"register {register!r} not seated",
+                f"registers are {tuple(DEVICE_HARDWARE['registers'])}",
+                "name a seated register")
+
+    def read(self, register: str) -> dict:
+        if register == "STATUS":
+            return self.guest.handle("STATUS")["result"]
+        if register == "SCAN":
+            return self.guest.handle("SCAN")["result"]
+        if register == "IRQ_STATUS":
+            latched, self.irq_latched = self.irq_latched, []
+            return {"irq_latched": latched,
+                    "standing": "declared IRQ seats, simulated "
+                                "latch; no controller claimed"}
+        _refuse(f"register {register!r} not readable/seated",
+                f"registers are {tuple(DEVICE_HARDWARE['registers'])}",
+                "name STATUS, SCAN, or IRQ_STATUS")
+
+
+def firmware_simulation_report() -> dict:
+    """Boot the firmware concept and drive the device registers."""
+    sim = AxonDeviceSimulation()
+    hold = sim.write("IMPULSE", 0.25)
+    seat = sim.write("IMPULSE", 0.8)
+    snap = sim.write("SNAPSHOT", 1)
+    scan = sim.read("SCAN")
+    irq = sim.read("IRQ_STATUS")
+    carry = sim.write("CARRY", (1, True))
+    return {"firmware": FIRMWARE_IMAGE,
+            "device_hardware": DEVICE_HARDWARE,
+            "boot_log": sim.boot_log,
+            "impulse_hold_centre": hold,
+            "impulse_seats_carry": seat,
+            "snapshot_cool": snap, "scan_syndrome": scan,
+            "irq": irq, "rollback_dry_run": carry,
+            "weighings": {w: _ordinal(w) for w in (
+                "FIRMWARE", "VIRTIO", "DRIVER", "CONCEPT",
+                "MAPPING", "KERNEL", "CARRY", "HARDWARE",
+                "REGISTER", "SIMULATION", "DEVICE", "BOOT")},
+            "standing": "firmware + device hardware SIMULATED; "
+                        "silicon/MMIO/pVM NOT claimed, lifts "
+                        "named in FIRMWARE_IMAGE",
+            "jung_credit": JUNG_CREDIT}

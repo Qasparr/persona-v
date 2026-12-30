@@ -653,6 +653,27 @@ def cmd_rebis(args) -> int:
               "NOT seated; SM-S166V excluded, Knox unspent")
         print(JUNG_CREDIT)
         return 0
+    if args.axon_avf:
+        from .axon_avf import axon_avf_report
+        rep = axon_avf_report()
+        print("AXON AVF VM WORKING CONCEPT (tristate x BTRUFD)")
+        print(f"  transport: {rep['transport']}")
+        print(f"  impulse 0.25 seat {rep['impulse_hold_centre']['seat']}"
+              f" (holds centre); 0.8 seat "
+              f"{rep['impulse_seats_carry']['seat']} CARRY, "
+              f"transmission "
+              f"{rep['impulse_seats_carry']['transmission']}")
+        print(f"  COOL snapshot generation "
+              f"{rep['snapshot_cool']['generation']}; SCAN "
+              f"syndrome payload={rep['scan_syndrome']['payload']}; "
+              f"weak drive seat "
+              f"{rep['weak_drive_hysteresis']['seat']} (hysteresis)")
+        print(f"  CARRY rollback dry-run executed="
+              f"{rep['rollback_dry_run']['executed']}; chain ok="
+              f"{rep['status']['chain']['ok']}")
+        print(f"  {rep['standing']}")
+        print(JUNG_CREDIT)
+        return 0
     if args.lair:
         # AVF/AVD local lair: detection is mount-table evidence;
         # refusal prints reasoning/proof/lift entire, exit 1.
@@ -954,6 +975,11 @@ def build_parser() -> argparse.ArgumentParser:
                      help="AVF virtual hardware (2026-12-30): four "
                           "virtual devices, VIRTUAL frames, literal "
                           "channels ABSENT, Blooming Lotus pass")
+    prb.add_argument("--axon-avf", action="store_true",
+                     help="AXON tristate x BTRUFD AVF VM working "
+                          "concept (2026-12-30): guest payload, "
+                          "vsock 9354 mapping, syndrome scan, "
+                          "dry-run rollback")
     prb.add_argument("--morphevs", action="store_true",
                      help="MORPHEVS RSV-T4 seated (2026-12-30): "
                           "dream INFERENCE only, loot JVECES-"

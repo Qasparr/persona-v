@@ -1052,6 +1052,15 @@ def rebis_avf_virtual():
     return _avf_virtual_report()
 
 
+from .axon_avf import axon_avf_report as _axon_avf_report
+
+
+@app.get("/rebis/axon-avf")
+def rebis_axon_avf():
+    """AXON tristate x BTRUFD AVF VM concept: runs, VIRTUAL entire."""
+    return _axon_avf_report()
+
+
 @app.get("/rebis/lair/boundary")
 def rebis_lair_boundary():
     """AVF/AVD chamber boundary: SM-S166V excluded, Knox unspent."""
